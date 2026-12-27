@@ -15,9 +15,8 @@
       "androidScaleType": "CENTER_CROP"
     },
     "StatusBar": {
-      "overlaysWebView": false,
-      "style": "DARK",
-      "backgroundColor": "#121A2F"
+      "overlaysWebView": true,
+      "style": "DARK"
     }
   }
 }

@@ -606,11 +606,14 @@ export default function App() {
         metaTag.setAttribute('content', bgColor);
       } catch (e) {}
 
-      // 2. Update native Android status bar dynamically
+      // 2. Update native Android status bar dynamically (transparent edge-to-edge + dynamic icon contrast)
       try {
         if (Capacitor.isNativePlatform()) {
-          await StatusBar.setBackgroundColor({ color: bgColor });
-          await StatusBar.setStyle({ style: isDarkMode ? Style.Dark : Style.Light });
+          const lightBackground = !isDarkMode;
+          await StatusBar.setOverlaysWebView({ overlay: true });
+          await StatusBar.setBackgroundColor({ color: "#00000000" });
+          await StatusBar.setStyle({ style: lightBackground ? Style.Light : Style.Dark });
+          window.EuphonyNativeMedia?.setStatusBarAppearance?.(lightBackground);
         }
       } catch (e) {
         console.warn("Could not set native status bar theme:", e);
@@ -618,7 +621,7 @@ export default function App() {
     };
 
     applyThemeToSystem();
-  }, [isDarkMode]);
+  }, [isDarkMode, isMobilePlayerOpen, dominantRgb]);
 
   const toggleDarkMode = () => {
     const nextDark = !isDarkMode;
@@ -2721,6 +2724,54 @@ export default function App() {
       navigator.mediaSession.setActionHandler('previoustrack', () => handlePrev());
       navigator.mediaSession.setActionHandler('nexttrack', () => handleNext());
     }
+
+    if (Capacitor.isNativePlatform() && currentTrack && window.EuphonyNativeMedia) {
+      try {
+        const trackDur = Number(currentTrack.duration || duration || audioRef.current?.duration || 0);
+        window.EuphonyNativeMedia.updateMetadata(
+          currentTrack.title || 'Unknown Title',
+          currentTrack.artist || 'Unknown Artist',
+          currentTrack.album || 'Euphony',
+          currentTrack.poster_url || '',
+          isFinite(trackDur) ? trackDur : 0
+        );
+        const curPos = isMixerActiveRef.current
+          ? (lastStemTimeRef.current || audioRef.current?.currentTime || 0)
+          : (audioRef.current?.currentTime || 0);
+        window.EuphonyNativeMedia.updatePlaybackState(
+          Boolean(isPlayingRef.current),
+          isFinite(curPos) ? curPos : 0,
+          isFinite(trackDur) ? trackDur : 0
+        );
+      } catch (_) {}
+    }
+
+    const onNativeMediaAction = (e) => {
+      const detail = e?.detail || {};
+      const action = detail.action;
+      if (action === 'play') {
+        if (!isPlayingRef.current) handlePlayPauseRef.current?.();
+      } else if (action === 'pause') {
+        if (isPlayingRef.current) handlePlayPauseRef.current?.();
+      } else if (action === 'next') {
+        handleNext();
+      } else if (action === 'prev') {
+        handlePrev();
+      } else if (action === 'seek' && typeof detail.position === 'number' && isFinite(detail.position)) {
+        const target = Math.max(0, detail.position);
+        lastStemTimeRef.current = target;
+        lastStemHardSeekRef.current = {};
+        stemBufferingRef.current = false;
+        if (audioRef.current) audioRef.current.currentTime = target;
+        [vocalsRef, drumsRef, bassRef, otherRef].forEach(ref => {
+          if (ref.current) try { ref.current.currentTime = target; } catch (_) {}
+        });
+        setCurrentTime(target);
+        updateProgressVisuals();
+      }
+    };
+    window.addEventListener('euphony-native-media-action', onNativeMediaAction);
+    return () => window.removeEventListener('euphony-native-media-action', onNativeMediaAction);
   }, [currentTrack, playMode, userQueue]);
 
   useEffect(() => {
@@ -3569,6 +3620,17 @@ export default function App() {
         navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
       } catch (_) {}
     }
+    if (Capacitor.isNativePlatform() && currentTrack && window.EuphonyNativeMedia) {
+      try {
+        const pos = isMixerActiveRef.current
+          ? (lastStemTimeRef.current || audioRef.current?.currentTime || 0)
+          : (audioRef.current?.currentTime || 0);
+        const dur = (audioRef.current && isFinite(audioRef.current.duration) && audioRef.current.duration > 0)
+          ? audioRef.current.duration
+          : (currentTrack?.duration || duration || 0);
+        window.EuphonyNativeMedia.updatePlaybackState(Boolean(isPlaying), isFinite(pos) ? pos : 0, isFinite(dur) ? dur : 0);
+      } catch (_) {}
+    }
     const activeEl = activeDeckRef.current === 'A' ? deckARef.current : deckBRef.current;
     if (isPlaying && currentTrack) {
       if (activeEl?.paused && activeEl.src && activeEl.src !== window.location.href) {
@@ -3726,6 +3788,17 @@ export default function App() {
               position: Math.max(0, Math.min(audioRef.current.duration, time))
             });
           } catch(e) {}
+        }
+        if (Capacitor.isNativePlatform() && currentTrack && window.EuphonyNativeMedia) {
+          try {
+            const dur = (audioRef.current && isFinite(audioRef.current.duration) && audioRef.current.duration > 0)
+              ? audioRef.current.duration
+              : (currentTrack?.duration || duration || 0);
+            if (!window.__lastNativeMediaSync || (now - window.__lastNativeMediaSync) >= 1000) {
+              window.__lastNativeMediaSync = now;
+              window.EuphonyNativeMedia.updatePlaybackState(Boolean(isPlayingRef.current), Math.max(0, time), isFinite(dur) ? dur : 0);
+            }
+          } catch (_) {}
         }
 
         // Crossfade auto-trigger and background deck pre-warming when approaching song end:
@@ -9794,7 +9867,7 @@ export default function App() {
       )}
 
       {/* TOP HEADER */}
-      <div style={{ height: "64px", flexShrink: 0, background: COLORS.bgBase, display: "flex", justifyContent: "space-between", alignItems: "center", padding: isDesktop ? (isWideDesktop ? "0 24px" : "0 14px") : "0 12px", zIndex: 10 }}>
+      <div style={{ height: "calc(64px + max(env(safe-area-inset-top, 0px), var(--native-safe-top, 0px)))", paddingTop: "max(env(safe-area-inset-top, 0px), var(--native-safe-top, 0px))", flexShrink: 0, background: COLORS.bgBase, display: "flex", justifyContent: "space-between", alignItems: "center", paddingLeft: isDesktop ? (isWideDesktop ? "24px" : "14px") : "12px", paddingRight: isDesktop ? (isWideDesktop ? "24px" : "14px") : "12px", zIndex: 10 }}>
         <button
           onClick={() => fetchAllData(true)}
           disabled={isRefreshing}
@@ -10750,7 +10823,7 @@ export default function App() {
             songTheme.mobilePlayerBg,
             outgoingSongTheme?.mobilePlayerBg
           )}
-          <div style={{ position: "relative", zIndex: 1, display: "flex", flexDirection: "column", height: "100%", padding: "calc(env(safe-area-inset-top, 0px) + 12px) 24px calc(env(safe-area-inset-bottom, 0px) + 24px) 24px" }}>
+          <div style={{ position: "relative", zIndex: 1, display: "flex", flexDirection: "column", height: "100%", padding: "calc(max(env(safe-area-inset-top, 0px), var(--native-safe-top, 0px)) + 12px) 24px calc(max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px)) + 24px) 24px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "32px", paddingTop: "4px" }}>
               <button onClick={() => setIsMobilePlayerOpen(false)} style={{ background: "transparent", border: "none", color: "#FFFFFF", cursor: "pointer", padding: "4px", filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.6))" }} className="hover-effect"><ChevronDown size={32} /></button>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
