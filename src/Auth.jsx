@@ -2,11 +2,12 @@ import React, { useState, useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
 import { App as CapApp } from "@capacitor/app";
 import { supabase } from "./supabase";
-import { Loader2, Music } from "lucide-react";
+import { Loader2, Music, Eye, EyeOff } from "lucide-react";
 
 export default function Auth() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [isLogin, setIsLogin] = useState(true);
   const [isForgotPassword, setIsForgotPassword] = useState(false);
@@ -176,17 +177,42 @@ export default function Auth() {
             {!isForgotPassword && (
               <>
                 <div style={{ height: "1px", background: "#333", marginLeft: "16px", display: focusedField === 'email' || focusedField === 'password' ? 'none' : 'block' }} />
-                <div style={{ position: "relative", border: focusedField === 'password' ? `2px solid ${APPLE_RED}` : "2px solid transparent", borderRadius: focusedField === 'password' ? "12px" : "0", zIndex: focusedField === 'password' ? 10 : 1, transition: "border 0.2s ease", marginTop: focusedField === 'password' ? "-2px" : "0" }}>
+                <div style={{ position: "relative", border: focusedField === 'password' ? `2px solid ${APPLE_RED}` : "2px solid transparent", borderRadius: focusedField === 'password' ? "12px" : "0", zIndex: focusedField === 'password' ? 10 : 1, transition: "border 0.2s ease", marginTop: focusedField === 'password' ? "-2px" : "0", display: "flex", alignItems: "center" }}>
                   <input
-                    type="password"
+                    type={showPassword ? "text" : "password"}
                     placeholder="Password"
                     value={password}
                     required
                     onFocus={() => setFocusedField('password')}
                     onBlur={() => setFocusedField(null)}
                     onChange={(e) => setPassword(e.target.value)}
-                    style={{ width: "100%", padding: "16px", background: "transparent", border: "none", color: "white", outline: "none", boxSizing: "border-box", fontSize: "16px" }}
+                    style={{ width: "100%", padding: "16px 48px 16px 16px", background: "transparent", border: "none", color: "white", outline: "none", boxSizing: "border-box", fontSize: "16px" }}
                   />
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setShowPassword(prev => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    title={showPassword ? "Hide password" : "Show password"}
+                    style={{
+                      position: "absolute",
+                      right: "10px",
+                      top: "50%",
+                      transform: "translateY(-50%)",
+                      background: "transparent",
+                      border: "none",
+                      padding: "6px",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      cursor: "pointer",
+                      color: showPassword ? "#FFFFFF" : "#a1a1a6",
+                      borderRadius: "8px",
+                      transition: "color 0.2s ease, opacity 0.2s ease"
+                    }}
+                  >
+                    {showPassword ? <EyeOff size={19} strokeWidth={1.8} /> : <Eye size={19} strokeWidth={1.8} />}
+                  </button>
                 </div>
               </>
             )}
