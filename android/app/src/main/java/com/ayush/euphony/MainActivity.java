@@ -77,7 +77,7 @@ public class MainActivity extends BridgeActivity {
             if (webView != null) {
                 String js = String.format(
                     java.util.Locale.US,
-                    "document.documentElement.style.setProperty('--native-safe-top','%dpx');document.documentElement.style.setProperty('--native-safe-bottom','%dpx');",
+                    "if(document&&document.documentElement&&document.documentElement.style){document.documentElement.style.setProperty('--native-safe-top','%dpx');document.documentElement.style.setProperty('--native-safe-bottom','%dpx');}",
                     lastTopInsetDp,
                     lastBottomInsetDp
                 );
@@ -128,6 +128,7 @@ public class MainActivity extends BridgeActivity {
             if (webView != null) {
                 WebSettings settings = webView.getSettings();
                 settings.setMediaPlaybackRequiresUserGesture(false);
+                webView.setBackgroundColor(Color.parseColor("#121A2F"));
                 webView.addJavascriptInterface(new NativeMediaBridge(), "EuphonyNativeMedia");
                 webView.postDelayed(this::injectSafeAreaInsets, 400);
                 webView.postDelayed(this::injectSafeAreaInsets, 1200);

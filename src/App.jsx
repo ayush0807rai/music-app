@@ -621,7 +621,7 @@ export default function App() {
     };
 
     applyThemeToSystem();
-  }, [isDarkMode, isMobilePlayerOpen, dominantRgb]);
+  }, [isDarkMode]);
 
   const toggleDarkMode = () => {
     const nextDark = !isDarkMode;
@@ -2255,6 +2255,20 @@ export default function App() {
       }
     };
   }, [isMobilePlayerOpen, dominantRgb, dominantColor, outgoingDominantRgb, artTransitionDuration, COLORS.bgBase]);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const syncNativeStatusBar = async () => {
+      try {
+        const lightBackground = !isDarkMode;
+        await StatusBar.setOverlaysWebView({ overlay: true });
+        await StatusBar.setBackgroundColor({ color: "#00000000" });
+        await StatusBar.setStyle({ style: lightBackground ? Style.Light : Style.Dark });
+        window.EuphonyNativeMedia?.setStatusBarAppearance?.(lightBackground);
+      } catch (_) {}
+    };
+    syncNativeStatusBar();
+  }, [isDarkMode, isMobilePlayerOpen, dominantRgb]);
 
   const [upcomingSourceList, setUpcomingSourceList] = useState([]);
   const [playbackHistory, setPlaybackHistory] = useState(() => {
