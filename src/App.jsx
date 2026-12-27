@@ -741,6 +741,140 @@ export default function App() {
   const artTransitionDirRef = useRef('fade');
   const artTransitionTimerRef = useRef(null);
   const recentRecordTimerRef = useRef(null);
+  const dominantColorCacheRef = useRef(new Map());
+
+  const getCachedDominantRgb = (track) => {
+    if (!track) return null;
+    const trackId = track.id || track.title || "active_track";
+    const memHit = dominantColorCacheRef.current.get(trackId);
+    if (memHit && typeof memHit.r === "number") return memHit;
+    try {
+      const cached = localStorage.getItem(`euphony_color_${trackId}`);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed?.r !== undefined && parsed?.g !== undefined && parsed?.b !== undefined) {
+          dominantColorCacheRef.current.set(trackId, parsed);
+          return parsed;
+        }
+      }
+    } catch (_) {}
+    return null;
+  };
+
+  const extractAndCacheDominantColor = (track, onExtracted = null, saveAsLast = false) => {
+    if (!track?.poster_url) return () => {};
+    let cancelled = false;
+    const trackId = track.id || track.title || "active_track";
+    const cacheKey = `euphony_color_${trackId}`;
+
+    const cachedHit = getCachedDominantRgb(track);
+    if (cachedHit) {
+      if (onExtracted) onExtracted(cachedHit);
+      return () => { cancelled = true; };
+    }
+
+    const processImageData = (imgData) => {
+      let bestR = 24, bestG = 40, bestB = 68;
+      let maxScore = -1;
+      let totalR = 0, totalG = 0, totalB = 0, count = 0;
+
+      for (let i = 0; i < imgData.length; i += 4) {
+        const r = imgData[i];
+        const g = imgData[i + 1];
+        const b = imgData[i + 2];
+        const a = imgData[i + 3];
+        if (a < 128) continue;
+
+        totalR += r; totalG += g; totalB += b; count++;
+
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        const delta = max - min;
+        const lightness = (max + min) / 2;
+
+        if (lightness > 18 && lightness < 240) {
+          const saturation = delta / (255 - Math.abs(2 * lightness - 255) || 1);
+          const score = saturation * 2.5 + (1 - Math.abs(lightness - 120) / 120);
+          if (score > maxScore) {
+            maxScore = score;
+            bestR = r; bestG = g; bestB = b;
+          }
+        }
+      }
+
+      if (maxScore < 0.25 && count > 0) {
+        bestR = Math.round(totalR / count);
+        bestG = Math.round(totalG / count);
+        bestB = Math.round(totalB / count);
+      }
+
+      const rgbObj = { r: bestR, g: bestG, b: bestB };
+      dominantColorCacheRef.current.set(trackId, rgbObj);
+      try {
+        localStorage.setItem(cacheKey, JSON.stringify(rgbObj));
+        if (saveAsLast) {
+          localStorage.setItem("euphony_last_dominant_rgb", JSON.stringify(rgbObj));
+        }
+      } catch (_) {}
+
+      if (!cancelled && onExtracted) {
+        onExtracted(rgbObj);
+      }
+    };
+
+    const extractFromImage = (imageElement) => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 24;
+        canvas.height = 24;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        ctx.drawImage(imageElement, 0, 0, 24, 24);
+        const imgData = ctx.getImageData(0, 0, 24, 24).data;
+        processImageData(imgData);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    };
+
+    const rawUrl = track.poster_url;
+    const targetUrl = rawUrl.includes("res.cloudinary.com") && rawUrl.includes("/image/upload/")
+      ? rawUrl.replace("/image/upload/", "/image/upload/w_32,c_scale,q_auto:low/")
+      : (rawUrl.includes("?") ? `${rawUrl}&color_extract=1` : `${rawUrl}?color_extract=1`);
+
+    const tryFetchFallback = () => {
+      fetch(targetUrl, { mode: 'cors' })
+        .then(res => res.blob())
+        .then(blob => {
+          if (cancelled) return;
+          const blobUrl = URL.createObjectURL(blob);
+          const blobImg = new Image();
+          blobImg.onload = () => {
+            extractFromImage(blobImg);
+            URL.revokeObjectURL(blobUrl);
+          };
+          blobImg.onerror = () => {
+            URL.revokeObjectURL(blobUrl);
+          };
+          blobImg.src = blobUrl;
+        })
+        .catch(() => {});
+    };
+
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      if (!extractFromImage(img)) {
+        tryFetchFallback();
+      }
+    };
+    img.onerror = tryFetchFallback;
+    img.src = targetUrl;
+
+    return () => {
+      cancelled = true;
+    };
+  };
 
   const getBackdropThumbUrl = (url) => {
     if (!url || typeof url !== 'string') return url;
@@ -2049,130 +2183,30 @@ export default function App() {
       return;
     }
 
+    const cachedHit = getCachedDominantRgb(currentTrack);
+    if (cachedHit) {
+      setDominantRgb(cachedHit);
+      setDominantColor(`rgb(${cachedHit.r}, ${cachedHit.g}, ${cachedHit.b})`);
+      try {
+        localStorage.setItem("euphony_last_dominant_rgb", JSON.stringify(cachedHit));
+      } catch (_) {}
+      return;
+    }
+
     let isSubscribed = true;
-    const trackId = currentTrack.id || currentTrack.title || "active_track";
-    const cacheKey = `euphony_color_${trackId}`;
-
-    let hasInstantCache = false;
-    // 1. Instant check from localStorage
-    try {
-      const cached = localStorage.getItem(cacheKey);
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (parsed?.r !== undefined && parsed?.g !== undefined && parsed?.b !== undefined) {
-          hasInstantCache = true;
-          setDominantRgb(parsed);
-          setDominantColor(`rgb(${parsed.r}, ${parsed.g}, ${parsed.b})`);
-        }
-      }
-    } catch (e) {}
-
-    const processImageData = (imgData) => {
-      let bestR = 24, bestG = 40, bestB = 68;
-      let maxScore = -1;
-      let totalR = 0, totalG = 0, totalB = 0, count = 0;
-      
-      for (let i = 0; i < imgData.length; i += 4) {
-        const r = imgData[i];
-        const g = imgData[i + 1];
-        const b = imgData[i + 2];
-        const a = imgData[i + 3];
-        if (a < 128) continue;
-        
-        totalR += r; totalG += g; totalB += b; count++;
-        
-        const max = Math.max(r, g, b);
-        const min = Math.min(r, g, b);
-        const delta = max - min;
-        const lightness = (max + min) / 2;
-        
-        if (lightness > 18 && lightness < 240) {
-          const saturation = delta / (255 - Math.abs(2 * lightness - 255) || 1);
-          const score = saturation * 2.5 + (1 - Math.abs(lightness - 120) / 120);
-          if (score > maxScore) {
-            maxScore = score;
-            bestR = r; bestG = g; bestB = b;
-          }
-        }
-      }
-      
-      if (maxScore < 0.25 && count > 0) {
-        bestR = Math.round(totalR / count);
-        bestG = Math.round(totalG / count);
-        bestB = Math.round(totalB / count);
-      }
-
-      if (!isSubscribed) return;
-
-      const rgbObj = { r: bestR, g: bestG, b: bestB };
-      setDominantColor(`rgb(${bestR}, ${bestG}, ${bestB})`);
-      setDominantRgb(rgbObj);
-      try {
-        localStorage.setItem(cacheKey, JSON.stringify(rgbObj));
-        localStorage.setItem("euphony_last_dominant_rgb", JSON.stringify(rgbObj));
-      } catch (e) {}
-    };
-
-    const extractFromImage = (imageElement) => {
-      try {
-        const canvas = document.createElement("canvas");
-        canvas.width = 24;
-        canvas.height = 24;
-        const ctx = canvas.getContext("2d", { willReadFrequently: true });
-        ctx.drawImage(imageElement, 0, 0, 24, 24);
-        const imgData = ctx.getImageData(0, 0, 24, 24).data;
-        processImageData(imgData);
-        return true;
-      } catch (err) {
-        return false;
-      }
-    };
-
-    const rawUrl = currentTrack.poster_url;
-    // Specialized thumbnail transformation prevents Chromium non-CORS cache collision
-    const targetUrl = rawUrl.includes("res.cloudinary.com") && rawUrl.includes("/image/upload/")
-      ? rawUrl.replace("/image/upload/", "/image/upload/w_32,c_scale/")
-      : (rawUrl.includes("?") ? `${rawUrl}&color_extract=1` : `${rawUrl}?color_extract=1`);
-
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      const ok = extractFromImage(img);
-      if (!ok) {
-        tryFetchFallback();
-      }
-    };
-    img.onerror = () => {
-      tryFetchFallback();
-    };
-
-    const tryFetchFallback = () => {
-      fetch(targetUrl, { mode: 'cors' })
-        .then(res => res.blob())
-        .then(blob => {
-          if (!isSubscribed) return;
-          const blobUrl = URL.createObjectURL(blob);
-          const blobImg = new Image();
-          blobImg.onload = () => {
-            extractFromImage(blobImg);
-            URL.revokeObjectURL(blobUrl);
-          };
-          blobImg.onerror = () => {
-            URL.revokeObjectURL(blobUrl);
-          };
-          blobImg.src = blobUrl;
-        })
-        .catch(() => {});
-    };
-
-    const fetchTimerId = setTimeout(() => {
-      if (!isSubscribed) return;
-      img.src = targetUrl;
-    }, hasInstantCache ? 0 : 410);
+    const cancelExtract = extractAndCacheDominantColor(
+      currentTrack,
+      (rgbObj) => {
+        if (!isSubscribed) return;
+        setDominantColor(`rgb(${rgbObj.r}, ${rgbObj.g}, ${rgbObj.b})`);
+        setDominantRgb(rgbObj);
+      },
+      true
+    );
 
     return () => {
       isSubscribed = false;
-      clearTimeout(fetchTimerId);
+      cancelExtract();
     };
   }, [currentTrack?.id, currentTrack?.poster_url]);
 
@@ -2312,18 +2346,30 @@ export default function App() {
 
   const nextTrackInLine = userQueue.length > 0 ? userQueue[0] : (upcomingSourceList.length > 0 ? upcomingSourceList[0].track : (playbackQueue.length > 1 ? playbackQueue[(playbackIndex + 1) % playbackQueue.length] : null));
 
-  // Pre-decode adjacent covers & small blurred backdrop thumbs so Next/Prev skips animate with zero image decode stutter
+  // Pre-decode adjacent covers, blurred backdrop thumbs, AND dominant colors so Next/Prev color & art update in lockstep at t=0ms
   useEffect(() => {
+    const cleanups = [];
     const timer = setTimeout(() => {
-      const urls = new Set();
-      if (nextTrackInLine?.poster_url) urls.add(nextTrackInLine.poster_url);
-      if (upcomingSourceList[1]?.track?.poster_url) urls.add(upcomingSourceList[1].track.poster_url);
+      const adjacentTracks = [];
+      const seenUrls = new Set();
+      const addTrack = (t) => {
+        if (!t?.poster_url || seenUrls.has(t.poster_url)) return;
+        seenUrls.add(t.poster_url);
+        adjacentTracks.push(t);
+      };
+      addTrack(nextTrackInLine);
+      addTrack(upcomingSourceList[1]?.track);
+      addTrack(upcomingSourceList[2]?.track);
       if (playbackQueue.length > 1) {
         const prevIdx = playbackIndex > 0 ? playbackIndex - 1 : playbackQueue.length - 1;
-        if (playbackQueue[prevIdx]?.poster_url) urls.add(playbackQueue[prevIdx].poster_url);
+        addTrack(playbackQueue[prevIdx]);
+        const prevIdx2 = prevIdx > 0 ? prevIdx - 1 : playbackQueue.length - 1;
+        addTrack(playbackQueue[prevIdx2]);
       }
-      urls.forEach((rawUrl) => {
+
+      adjacentTracks.forEach((adjTrack) => {
         try {
+          const rawUrl = adjTrack.poster_url;
           const fullImg = new Image();
           fullImg.src = rawUrl;
           fullImg.decode?.().catch(() => {});
@@ -2333,10 +2379,14 @@ export default function App() {
             thumbImg.src = thumbUrl;
             thumbImg.decode?.().catch(() => {});
           }
+          cleanups.push(extractAndCacheDominantColor(adjTrack, null, false));
         } catch (_) {}
       });
     }, 180);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      cleanups.forEach((fn) => { try { fn?.(); } catch (_) {} });
+    };
   }, [currentTrack?.id, playbackIndex, nextTrackInLine?.id, playbackQueue.length]);
   const { render: renderDesktopFullscreen, isClosing: desktopFullscreenClosing } = useAnimatedPresence(isDesktop && !!currentTrack && isDesktopFullscreen, null, 250);
   const { render: renderFullscreenQueue, isClosing: fullscreenQueueClosing } = useAnimatedPresence(showFullscreenQueueModal, null, 250);
@@ -4613,17 +4663,14 @@ export default function App() {
       setArtTransitionDir(nextDir);
       setOutgoingTrackForArt(prevTrack);
       setOutgoingDominantRgb(dominantRgbRef.current || dominantRgb);
-      try {
-        const incomingId = track.id || track.title || "active_track";
-        const cached = localStorage.getItem(`euphony_color_${incomingId}`);
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (parsed?.r !== undefined && parsed?.g !== undefined && parsed?.b !== undefined) {
-            setDominantRgb(parsed);
-            setDominantColor(`rgb(${parsed.r}, ${parsed.g}, ${parsed.b})`);
-          }
-        }
-      } catch (_) {}
+      const instantRgb = getCachedDominantRgb(track);
+      if (instantRgb) {
+        setDominantRgb(instantRgb);
+        setDominantColor(`rgb(${instantRgb.r}, ${instantRgb.g}, ${instantRgb.b})`);
+      } else {
+        setDominantRgb(null);
+        setDominantColor(null);
+      }
       setArtTransitionDuration(0.36);
       if (artTransitionTimerRef.current) clearTimeout(artTransitionTimerRef.current);
       artTransitionTimerRef.current = setTimeout(() => {
@@ -7442,6 +7489,7 @@ export default function App() {
                   position: "absolute",
                   inset: 0,
                   background: gradientOverlay,
+                  transition: "background 0.36s cubic-bezier(0.22, 1, 0.36, 1)",
                   zIndex: 1
                 }}
               />
@@ -11128,8 +11176,8 @@ export default function App() {
           visibility: isMobilePlayerOpen ? "visible" : "hidden",
           pointerEvents: isMobilePlayerOpen ? "auto" : "none",
           transition: isMobilePlayerOpen
-            ? "transform 0.36s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0s"
-            : "transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.36s",
+            ? "transform 0.36s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0s, background-color 0.36s cubic-bezier(0.22, 1, 0.36, 1)"
+            : "transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.36s, background-color 0.36s cubic-bezier(0.22, 1, 0.36, 1)",
           willChange: "transform",
           backfaceVisibility: "hidden",
           contain: "layout style paint",
@@ -11141,6 +11189,7 @@ export default function App() {
               position: "absolute",
               inset: 0,
               backgroundColor: isDarkMode ? (dominantRgb ? `rgb(${Math.round(dominantRgb.r * 0.08 + 6)}, ${Math.round(dominantRgb.g * 0.08 + 8)}, ${Math.round(dominantRgb.b * 0.08 + 12)})` : "#070A11") : "#F4EFE6",
+              transition: "background-color 0.36s cubic-bezier(0.22, 1, 0.36, 1)",
               zIndex: 0
             }}
           />
