@@ -97,6 +97,20 @@ public class MainActivity extends BridgeActivity {
 
     private void injectSafeAreaInsets() {
         try {
+            Window window = getWindow();
+            if (window != null) {
+                WindowInsetsCompat rootInsets = ViewCompat.getRootWindowInsets(window.getDecorView());
+                if (rootInsets != null) {
+                    Insets sysBars = rootInsets.getInsets(WindowInsetsCompat.Type.statusBars() | WindowInsetsCompat.Type.displayCutout());
+                    Insets navBars = rootInsets.getInsets(WindowInsetsCompat.Type.navigationBars() | WindowInsetsCompat.Type.tappableElement());
+                    float density = getResources().getDisplayMetrics().density;
+                    if (density <= 0f) density = 1f;
+                    int topDp = Math.round(sysBars.top / density);
+                    int bottomDp = Math.round(navBars.bottom / density);
+                    if (topDp > 0) lastTopInsetDp = topDp;
+                    lastBottomInsetDp = bottomDp;
+                }
+            }
             WebView webView = getBridge().getWebView();
             if (webView != null) {
                 String js = String.format(
@@ -130,7 +144,7 @@ public class MainActivity extends BridgeActivity {
 
                 ViewCompat.setOnApplyWindowInsetsListener(window.getDecorView(), (v, windowInsets) -> {
                     Insets sysBars = windowInsets.getInsets(WindowInsetsCompat.Type.statusBars() | WindowInsetsCompat.Type.displayCutout());
-                    Insets navBars = windowInsets.getInsets(WindowInsetsCompat.Type.navigationBars());
+                    Insets navBars = windowInsets.getInsets(WindowInsetsCompat.Type.navigationBars() | WindowInsetsCompat.Type.tappableElement());
                     float density = getResources().getDisplayMetrics().density;
                     if (density <= 0f) density = 1f;
                     lastTopInsetDp = Math.round(sysBars.top / density);
@@ -156,6 +170,7 @@ public class MainActivity extends BridgeActivity {
                 webView.addJavascriptInterface(new NativeMediaBridge(), "EuphonyNativeMedia");
                 webView.postDelayed(this::injectSafeAreaInsets, 400);
                 webView.postDelayed(this::injectSafeAreaInsets, 1200);
+                webView.postDelayed(this::injectSafeAreaInsets, 2500);
             }
         } catch (Exception ignored) {}
 
@@ -173,6 +188,7 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         instanceRef = new WeakReference<>(this);
+        try { ViewCompat.requestApplyInsets(getWindow().getDecorView()); } catch (Exception ignored) {}
         injectSafeAreaInsets();
         if (pendingOAuthUrl != null) {
             final String url = pendingOAuthUrl;

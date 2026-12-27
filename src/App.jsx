@@ -8410,7 +8410,7 @@ export default function App() {
         </div>
       )}
       {renderExitToast && (
-        <div className={exitToastClosing ? "toast-exit" : "toast-enter"} style={{ position: "fixed", bottom: isDesktop ? "40px" : "100px", left: "50%", background: COLORS.primary, color: COLORS.bgPanel, padding: "12px 24px", borderRadius: "24px", fontSize: "14px", fontWeight: "600", zIndex: 10010, backdropFilter: "blur(8px)", boxShadow: "0 8px 16px rgba(0,0,0,0.2)", pointerEvents: "none", transform: "translateX(-50%)", whiteSpace: "nowrap" }}>
+        <div className={exitToastClosing ? "toast-exit" : "toast-enter"} style={{ position: "fixed", bottom: isDesktop ? "40px" : (Capacitor.isNativePlatform() ? "calc(96px + max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px)))" : "100px"), left: "50%", background: COLORS.primary, color: COLORS.bgPanel, padding: "12px 24px", borderRadius: "24px", fontSize: "14px", fontWeight: "600", zIndex: 10010, backdropFilter: "blur(8px)", boxShadow: "0 8px 16px rgba(0,0,0,0.2)", pointerEvents: "none", transform: "translateX(-50%)", whiteSpace: "nowrap" }}>
           Press back again to exit
         </div>
       )}
@@ -10189,7 +10189,7 @@ export default function App() {
         )}
 
         {/* CENTER CONTENT */}
-        <div style={{ flex: 1, minWidth: 0, background: COLORS.bgPanel, borderRadius: isDesktop ? "12px" : "0", padding: isDesktop ? (isWideDesktop ? "32px" : "18px 14px") : "16px", overflowY: "auto", display: "flex", flexDirection: "column", paddingBottom: !isDesktop && currentTrack ? "100px" : "32px", border: isDesktop ? `1px solid ${COLORS.border}` : "none" }} className="custom-scrollbar main-scroll-container">
+        <div style={{ flex: 1, minWidth: 0, background: COLORS.bgPanel, borderRadius: isDesktop ? "12px" : "0", padding: isDesktop ? (isWideDesktop ? "32px" : "18px 14px") : "16px", overflowY: "auto", display: "flex", flexDirection: "column", paddingBottom: isDesktop ? "32px" : (Capacitor.isNativePlatform() ? (currentTrack ? "calc(98px + max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px)))" : "calc(24px + max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px)))") : (currentTrack ? "100px" : "32px")), border: isDesktop ? `1px solid ${COLORS.border}` : "none" }} className="custom-scrollbar main-scroll-container">
 
           {/* MOBILE PLAYLIST TABS */}
           {!isDesktop && !selectedArtist && (
@@ -10954,9 +10954,27 @@ export default function App() {
         )}
       </div>
 
+      {/* NATIVE ANDROID SYSTEM NAV BAR SCRIM (Keeps scrolling content clean behind 3-button / gesture nav bar like Spotify) */}
+      {!isDesktop && Capacitor.isNativePlatform() && !isMobilePlayerOpen && (
+        <div
+          style={{
+            position: "fixed",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: "calc(max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px)) + 14px)",
+            background: isDarkMode
+              ? "linear-gradient(to top, #1A2B4C 62%, rgba(26, 43, 76, 0.85) 84%, transparent 100%)"
+              : "linear-gradient(to top, #FAFAF7 62%, rgba(250, 250, 247, 0.85) 84%, transparent 100%)",
+            pointerEvents: "none",
+            zIndex: 1990
+          }}
+        />
+      )}
+
       {/* MINIMIZED MOBILE BAR */}
       {!isDesktop && currentTrack && !isMobilePlayerOpen && (
-        <div onClick={() => setIsMobilePlayerOpen(true)} className="slide-up-enter" style={{ position: "fixed", bottom: "16px", left: "12px", right: "12px", background: COLORS.bgPanel, borderRadius: "12px", display: "flex", flexDirection: "column", boxShadow: "0 8px 24px rgba(26,43,76,0.15)", zIndex: 2000, border: `1px solid ${COLORS.border}`, cursor: "pointer", overflow: "hidden" }}>
+        <div onClick={() => setIsMobilePlayerOpen(true)} className="slide-up-enter" style={{ position: "fixed", bottom: Capacitor.isNativePlatform() ? "max(10px, calc(max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px)) + 6px))" : "16px", left: "12px", right: "12px", background: COLORS.bgPanel, borderRadius: "12px", display: "flex", flexDirection: "column", boxShadow: "0 8px 24px rgba(26,43,76,0.15)", zIndex: 2000, border: `1px solid ${COLORS.border}`, cursor: "pointer", overflow: "hidden" }}>
           <div style={{ padding: "10px 16px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "14px", overflow: "hidden", flex: 1, minWidth: 0 }}>
               <div style={{ width: "44px", height: "44px", borderRadius: "6px", backgroundColor: "#EAE2CF", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
