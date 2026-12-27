@@ -26,6 +26,7 @@ public class MainActivity extends BridgeActivity {
     private int lastTopInsetDp = 0;
     private int lastBottomInsetDp = 0;
     private String pendingOAuthUrl = null;
+    private String pendingAppLinkUrl = null;
 
     private void handleOAuthIntent(Intent intent) {
         if (intent == null) return;
@@ -39,9 +40,26 @@ public class MainActivity extends BridgeActivity {
                 if (incomingUrl.contains("access_token=") || incomingUrl.contains("code=")) {
                     pendingOAuthUrl = incomingUrl;
                     dispatchOAuthCallback(incomingUrl);
+                } else if (data.getQueryParameter("song") != null || data.getQueryParameter("jam") != null) {
+                    pendingAppLinkUrl = incomingUrl;
+                    dispatchAppLink(incomingUrl);
                 }
             }
         }
+    }
+
+    private void dispatchAppLink(final String appLinkUrl) {
+        if (appLinkUrl == null || appLinkUrl.isEmpty()) return;
+        runOnUiThread(() -> {
+            try {
+                WebView webView = getBridge().getWebView();
+                if (webView != null) {
+                    String safeUrl = appLinkUrl.replace("\\", "\\\\").replace("'", "\\'");
+                    String js = "window.dispatchEvent(new CustomEvent('euphony-app-link',{detail:{url:'" + safeUrl + "'}}));";
+                    webView.evaluateJavascript(js, null);
+                }
+            } catch (Exception ignored) {}
+        });
     }
 
     private void dispatchOAuthCallback(final String callbackUrl) {
@@ -165,6 +183,15 @@ public class MainActivity extends BridgeActivity {
                 }
             } catch (Exception ignored) {}
         }
+        if (pendingAppLinkUrl != null) {
+            final String url = pendingAppLinkUrl;
+            try {
+                WebView webView = getBridge().getWebView();
+                if (webView != null) {
+                    webView.postDelayed(() -> dispatchAppLink(url), 300);
+                }
+            } catch (Exception ignored) {}
+        }
     }
 
     public class NativeMediaBridge {
@@ -203,6 +230,16 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public void updateLikedState(boolean isLiked) {
+            try {
+                Intent intent = new Intent(MainActivity.this, MediaPlaybackService.class);
+                intent.setAction(MediaPlaybackService.ACTION_UPDATE_LIKED);
+                intent.putExtra("isLiked", isLiked);
+                startService(intent);
+            } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
         public void stop() {
             try {
                 Intent intent = new Intent(MainActivity.this, MediaPlaybackService.class);
@@ -219,6 +256,13 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public String consumePendingAppLinkUrl() {
+            String url = pendingAppLinkUrl;
+            pendingAppLinkUrl = null;
+            return url != null ? url : "";
+        }
+
+        @JavascriptInterface
         public void openAuthTab(final String url) {
             if (url == null || url.isEmpty()) return;
             runOnUiThread(() -> {
@@ -228,7 +272,6 @@ public class MainActivity extends BridgeActivity {
                     customTabExtras.putBinder("android.support.customtabs.extra.SESSION", null);
                     intent.putExtras(customTabExtras);
                     intent.putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", Color.parseColor("#000000"));
-                    intent.addFlags(Intent.FLAG_ACTIVITY_NO_HISTORY);
                     startActivity(intent);
                 } catch (Exception ignored) {}
             });

@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.ayush.euphony",
+      "sha256_cert_fingerprints": [
+        "96:F5:82:4E:2F:AD:2A:8B:1E:EB:D9:61:70:90:90:AD:AB:1E:83:D1:5A:0F:57:F1:AD:1A:FB:14:1F:4E:4C:7F"
+      ]
+    }
+  }
+]

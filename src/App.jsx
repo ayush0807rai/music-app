@@ -719,6 +719,8 @@ export default function App() {
       return (parsed && typeof parsed.r === 'number' && typeof parsed.g === 'number' && typeof parsed.b === 'number') ? parsed : null;
     } catch (e) { return null; }
   });
+  const dominantRgbRef = useRef(dominantRgb);
+  dominantRgbRef.current = dominantRgb;
   const [dominantColor, setDominantColor] = useState(() => {
     try {
       const saved = localStorage.getItem("euphony_last_dominant_rgb");
@@ -2161,6 +2163,13 @@ export default function App() {
   const currentThemeRgbRef = useRef(null);
 
   useEffect(() => {
+    if (Capacitor.isNativePlatform()) {
+      if (isMobilePlayerOpen) {
+        setTimeout(updateProgressVisuals, 10);
+        setTimeout(updateProgressVisuals, 100);
+      }
+      return;
+    }
     let metaTheme = document.querySelector('meta[name="theme-color"]');
     if (!metaTheme) {
       metaTheme = document.createElement('meta');
@@ -2771,6 +2780,9 @@ export default function App() {
         handleNext();
       } else if (action === 'prev') {
         handlePrev();
+      } else if (action === 'toggle_like') {
+        const t = currentTrackRef.current || currentTrack;
+        if (t) handleToggleLikeRef.current?.(t);
       } else if (action === 'seek' && typeof detail.position === 'number' && isFinite(detail.position)) {
         const target = Math.max(0, detail.position);
         lastStemTimeRef.current = target;
@@ -3042,43 +3054,65 @@ export default function App() {
       }).catch(() => {});
     }
 
-    let urlOpenListener = null;
-    if (Capacitor.isNativePlatform()) {
-      CapApp.addListener('appUrlOpen', ({ url }) => {
-        if (!url) return;
-        try {
-          const parsed = new URL(url);
-          const sId = parsed.searchParams.get('song');
-          const jId = parsed.searchParams.get('jam');
-          if (sId) {
+    const handleIncomingAppUrl = (url) => {
+      if (!url) return;
+      try {
+        const parsed = new URL(url);
+        const sId = parsed.searchParams.get('song');
+        const jId = parsed.searchParams.get('jam');
+        if (sId) {
+          try {
+            sessionStorage.setItem('euphony_pending_song_id', sId);
+            localStorage.setItem('euphony_pending_song_id', JSON.stringify({ id: sId, ts: Date.now() }));
+          } catch (_) {}
+          if (sessionRef.current) {
+            hasAutoPlayedSharedSongRef.current = true;
+            try {
+              sessionStorage.removeItem('euphony_pending_song_id');
+              localStorage.removeItem('euphony_pending_song_id');
+            } catch (_) {}
             supabase.from('songs').select('*').eq('id', sId).single().then(({ data: song, error }) => {
               if (!error && song) {
-                setPlaylist(prev => {
-                  const nextList = prev.some(x => x.id === song.id) ? prev : [song, ...prev];
-                  const idx = nextList.findIndex(x => x.id === song.id);
-                  if (idx !== -1) handlePlaySong(idx, nextList, "Shared Song");
-                  return nextList;
-                });
-                triggerToast(`Playing shared song: "${song.title}"`);
+                const currentList = playlistRef.current || [];
+                const nextList = currentList.some(x => x.id === song.id) ? currentList : [song, ...currentList];
+                setPlaylist(nextList);
+                const idx = nextList.findIndex(x => x.id === song.id);
+                if (idx !== -1) handlePlaySong(idx, nextList, "Shared Song");
+                triggerToastRef.current?.(`Playing shared song: "${song.title}"`);
               }
             }).catch(() => {});
-          } else if (jId) {
+          }
+        } else if (jId) {
+          try {
+            sessionStorage.setItem('euphony_pending_jam_id', jId);
+            localStorage.setItem('euphony_pending_jam_id', JSON.stringify({ id: jId, ts: Date.now() }));
+          } catch (_) {}
+          if (sessionRef.current) {
             const clean = jId.trim().toUpperCase();
             setShowMixer(false);
             setFullscreenView(prev => (prev === "mixer" ? "art" : prev));
             setStemVolumes({ vocals: 1, drums: 1, bass: 1, other: 1 });
             setIsJamHost(false);
             setJamRoomId(clean);
-            triggerToast(`Connected to Live Jam Session: ${clean}`);
+            triggerToastRef.current?.(`Connected to Live Jam Session: ${clean}`);
           }
-        } catch (_) {}
-      }).then(listener => {
+        }
+      } catch (_) {}
+    };
+
+    const onCustomAppLink = (e) => handleIncomingAppUrl(e?.detail?.url);
+    window.addEventListener('euphony-app-link', onCustomAppLink);
+
+    let urlOpenListener = null;
+    if (Capacitor.isNativePlatform()) {
+      CapApp.addListener('appUrlOpen', ({ url }) => handleIncomingAppUrl(url)).then(listener => {
         urlOpenListener = listener;
       }).catch(() => {});
     }
 
     return () => {
       window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('euphony-app-link', onCustomAppLink);
       nativeBackListener?.remove?.();
       urlOpenListener?.remove?.();
     };
@@ -3157,19 +3191,29 @@ export default function App() {
     return () => { window.removeEventListener("resize", handleResize); subscription.unsubscribe(); };
   }, []);
 
-  // Capture shared link parameters (?song=... and ?jam=...) and cache in sessionStorage
+  // Capture shared link parameters (?song=... and ?jam=...) and cache in both sessionStorage & localStorage (survives OAuth redirects)
   useEffect(() => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const urlSongId = params.get('song');
-      const urlJamId = params.get('jam');
-      if (urlSongId) {
-        sessionStorage.setItem('euphony_pending_song_id', urlSongId);
-      }
-      if (urlJamId) {
-        sessionStorage.setItem('euphony_pending_jam_id', urlJamId);
-      }
-    } catch (e) {}
+    const saveUrlParams = (urlStr) => {
+      try {
+        const parsed = new URL(urlStr);
+        const urlSongId = parsed.searchParams.get('song');
+        const urlJamId = parsed.searchParams.get('jam');
+        if (urlSongId) {
+          sessionStorage.setItem('euphony_pending_song_id', urlSongId);
+          localStorage.setItem('euphony_pending_song_id', JSON.stringify({ id: urlSongId, ts: Date.now() }));
+        }
+        if (urlJamId) {
+          sessionStorage.setItem('euphony_pending_jam_id', urlJamId);
+          localStorage.setItem('euphony_pending_jam_id', JSON.stringify({ id: urlJamId, ts: Date.now() }));
+        }
+      } catch (e) {}
+    };
+    saveUrlParams(window.location.href);
+
+    if (Capacitor.isNativePlatform()) {
+      const pendingAppUrl = window.EuphonyNativeMedia?.consumePendingAppLinkUrl?.();
+      if (pendingAppUrl) saveUrlParams(pendingAppUrl);
+    }
   }, []);
 
   // Handle shared jam room auto-join after session is loaded
@@ -3562,14 +3606,17 @@ export default function App() {
       crossfadeIntervalRef.current = null;
     }
     crossfadeProgressUpdaterRef.current = null;
-    if (artTransitionTimerRef.current) {
-      clearTimeout(artTransitionTimerRef.current);
-      artTransitionTimerRef.current = null;
-    }
+    const wasCrossfading = isCrossfadingRef.current;
     isCrossfadingRef.current = false;
-    setOutgoingTrackForArt(null);
-    setOutgoingDominantRgb(null);
-    setArtTransitionDuration(0);
+    if (wasCrossfading) {
+      if (artTransitionTimerRef.current) {
+        clearTimeout(artTransitionTimerRef.current);
+        artTransitionTimerRef.current = null;
+      }
+      setOutgoingTrackForArt(null);
+      setOutgoingDominantRgb(null);
+      setArtTransitionDuration(0);
+    }
 
     const baseVol = (isMutedRef.current || isMixerActiveRef.current) ? 0 : volumeRef.current;
     const outgoing = crossfadeOutgoingAudioRef.current;
@@ -4501,16 +4548,17 @@ export default function App() {
         preImg.src = track.poster_url;
       } catch (e) {}
     }
-    if (currentTrack && track && (currentTrack.id !== track.id || currentTrack.title !== track.title) && !isCrossfadingRef.current) {
-      setOutgoingTrackForArt(currentTrack);
-      setOutgoingDominantRgb(dominantRgb);
-      setArtTransitionDuration(0.4);
+    const prevTrack = currentTrackRef.current || currentTrack;
+    if (prevTrack && track && (prevTrack.id !== track.id || prevTrack.title !== track.title) && !isCrossfadingRef.current) {
+      setOutgoingTrackForArt(prevTrack);
+      setOutgoingDominantRgb(dominantRgbRef.current || dominantRgb);
+      setArtTransitionDuration(0.45);
       if (artTransitionTimerRef.current) clearTimeout(artTransitionTimerRef.current);
       artTransitionTimerRef.current = setTimeout(() => {
         setOutgoingTrackForArt(null);
         setOutgoingDominantRgb(null);
         setArtTransitionDuration(0);
-      }, 450);
+      }, 500);
     }
     if (pendingListenDurationRef.current > 0.1 && currentTrack?.id) {
       recordListeningDuration(currentTrack.id, pendingListenDurationRef.current);
@@ -5130,10 +5178,12 @@ export default function App() {
     }
   };
 
+  const handleToggleLikeRef = useRef(null);
+
   const handleToggleLike = async (track, e) => {
-    e.stopPropagation();
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
     const likedPlaylist = userPlaylists.find(p => p.name === "Liked Songs");
-    if (!likedPlaylist) return;
+    if (!likedPlaylist || !track?.id) return;
 
     const isLiked = likedPlaylist.playlist_songs?.some(ps => ps.song_id === track.id);
 
@@ -5151,6 +5201,7 @@ export default function App() {
       }
     }
   };
+  handleToggleLikeRef.current = handleToggleLike;
 
   const handlePlayPause = (e) => {
     if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
@@ -6341,6 +6392,7 @@ export default function App() {
   }, [jamRoomId, triggerToast]);
 
   // Handle shared song link playback after session and playlist are loaded
+  // Handle shared song link auto-playback on load (including after browser sign-in/verification)
   useEffect(() => {
     if (!session || !playlist || playlist.length === 0 || hasAutoPlayedSharedSongRef.current) return;
     
@@ -6348,11 +6400,23 @@ export default function App() {
     try {
       const params = new URLSearchParams(window.location.search);
       pendingSongId = params.get('song') || sessionStorage.getItem('euphony_pending_song_id');
+      if (!pendingSongId) {
+        const stored = localStorage.getItem('euphony_pending_song_id');
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (parsed?.id && Date.now() - (parsed.ts || 0) < 15 * 60 * 1000) {
+            pendingSongId = parsed.id;
+          }
+        }
+      }
     } catch (e) {}
 
     if (pendingSongId) {
       hasAutoPlayedSharedSongRef.current = true;
-      try { sessionStorage.removeItem('euphony_pending_song_id'); } catch (e) {}
+      try {
+        sessionStorage.removeItem('euphony_pending_song_id');
+        localStorage.removeItem('euphony_pending_song_id');
+      } catch (e) {}
       
       const songIdx = playlist.findIndex(s => s.id === pendingSongId);
       if (songIdx !== -1) {
@@ -7034,9 +7098,12 @@ export default function App() {
               height: "100%",
               objectFit: "cover",
               zIndex: 1,
+              willChange: "opacity",
+              transform: "translate3d(0, 0, 0)",
+              backfaceVisibility: "hidden",
               pointerEvents: "none",
               ...(!currentPoster ? {
-                animation: `crossfade-art-fade-out ${animSecs}s cubic-bezier(0.4, 0, 0.2, 1) forwards`
+                animation: `crossfade-art-fade-out ${animSecs}s cubic-bezier(0.22, 1, 0.36, 1) forwards`
               } : {})
             }}
           />
@@ -7057,9 +7124,12 @@ export default function App() {
               height: "100%",
               objectFit: "cover",
               zIndex: 2,
+              willChange: "opacity",
+              transform: "translate3d(0, 0, 0)",
+              backfaceVisibility: "hidden",
               pointerEvents: "none",
               ...(isTransitioning ? {
-                animation: `crossfade-art-fade-in ${animSecs}s cubic-bezier(0.4, 0, 0.2, 1) forwards`
+                animation: `crossfade-art-fade-in ${animSecs}s cubic-bezier(0.22, 1, 0.36, 1) forwards`
               } : {})
             }}
           />
@@ -7662,6 +7732,32 @@ export default function App() {
 
   const progressPercent = duration > 0 ? (currentTime / duration) * 100 : 0;
   const likedPlaylist = userPlaylists.find(p => p.name === "Liked Songs");
+  const isCurrentTrackLiked = Boolean(currentTrack?.id && likedPlaylist?.playlist_songs?.some(ps => ps.song_id === currentTrack.id));
+
+  useEffect(() => {
+    if (Capacitor.isNativePlatform() && window.EuphonyNativeMedia?.updateLikedState) {
+      try {
+        window.EuphonyNativeMedia.updateLikedState(isCurrentTrackLiked);
+      } catch (_) {}
+    }
+  }, [isCurrentTrackLiked, currentTrack?.id]);
+
+  // Pre-decode next and previous song covers so Next/Prev crossfades are always smooth with zero decode pop
+  useEffect(() => {
+    if (!currentTrack || !playlist || playlist.length === 0) return;
+    const queue = (playbackQueue && playbackQueue.length > 0) ? playbackQueue : playlist;
+    const curIdx = queue.findIndex(s => s.id === currentTrack.id);
+    if (curIdx === -1) return;
+    const nextPoster = queue[(curIdx + 1) % queue.length]?.poster_url;
+    const prevPoster = queue[(curIdx - 1 + queue.length) % queue.length]?.poster_url;
+    [nextPoster, prevPoster].filter(Boolean).forEach(url => {
+      try {
+        const img = new Image();
+        img.src = url;
+        img.decode?.().catch(() => {});
+      } catch (_) {}
+    });
+  }, [currentTrack?.id, playbackQueue, playlist]);
 
   if (!isSessionLoaded) return <div style={{ background: COLORS.bgBase, width: '100vw', height: '100vh' }} />;
   if (!session) return <Auth />;
@@ -7759,12 +7855,12 @@ export default function App() {
         @keyframes bounceEq { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
         
         @keyframes crossfade-art-fade-out {
-          0% { opacity: 1; }
-          100% { opacity: 0; }
+          0% { opacity: 1; transform: translate3d(0, 0, 0); }
+          100% { opacity: 0; transform: translate3d(0, 0, 0); }
         }
         @keyframes crossfade-art-fade-in {
-          0% { opacity: 0; }
-          100% { opacity: 1; }
+          0% { opacity: 0; transform: translate3d(0, 0, 0) scale(1.015); }
+          100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
         }
 
         .fade-enter { animation: fadeIn 0.28s ease-out forwards; will-change: opacity; }
@@ -7779,6 +7875,9 @@ export default function App() {
         .toast-exit { animation: toastDown 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards; will-change: transform, opacity; }
         
         .hover-effect { transition: transform 0.2s ease, opacity 0.2s ease; }
+        .heart-icon-smooth { transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), fill 0.22s ease, color 0.22s ease, opacity 0.22s ease; will-change: transform; }
+        .heart-icon-smooth.liked { transform: scale(1.12); }
+        .heart-icon-smooth:active { transform: scale(0.88); }
         @media (hover: hover) and (pointer: fine) {
           .hover-effect:hover { transform: scale(1.05); }
           .playlist-row:hover { background: ${COLORS.hover} !important; }
@@ -11753,7 +11852,7 @@ export default function App() {
                 }}
                 className="hover-effect"
               >
-                <Heart size={18} fill={likedPlaylist?.playlist_songs?.some(ps => ps.song_id === currentTrack.id) ? COLORS.spotifyGreen : "none"} />
+                <Heart size={18} className={`heart-icon-smooth ${likedPlaylist?.playlist_songs?.some(ps => ps.song_id === currentTrack.id) ? 'liked' : ''}`} fill={likedPlaylist?.playlist_songs?.some(ps => ps.song_id === currentTrack.id) ? COLORS.spotifyGreen : "none"} />
               </button>
             </div>
 
