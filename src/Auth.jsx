@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { Capacitor } from "@capacitor/core";
 import { supabase } from "./supabase";
 import { Loader2, Music } from "lucide-react";
 
@@ -10,6 +11,38 @@ export default function Auth() {
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   
   const [focusedField, setFocusedField] = useState(null);
+
+  useEffect(() => {
+    const handleOAuthCallback = async (e) => {
+      const callbackUrl = e?.detail?.url;
+      if (!callbackUrl) return;
+      setLoading(true);
+      try {
+        const parsed = new URL(callbackUrl);
+        const hashParams = new URLSearchParams(parsed.hash ? parsed.hash.replace(/^#/, '') : '');
+        const queryParams = parsed.searchParams;
+
+        const access_token = hashParams.get('access_token') || queryParams.get('access_token');
+        const refresh_token = hashParams.get('refresh_token') || queryParams.get('refresh_token');
+        const code = queryParams.get('code') || hashParams.get('code');
+
+        if (access_token && refresh_token) {
+          const { error } = await supabase.auth.setSession({ access_token, refresh_token });
+          if (error) throw error;
+        } else if (code) {
+          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          if (error) throw error;
+        }
+      } catch (err) {
+        alert(err?.error_description || err?.message || "Google sign-in failed.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    window.addEventListener('euphony-oauth-callback', handleOAuthCallback);
+    return () => window.removeEventListener('euphony-oauth-callback', handleOAuthCallback);
+  }, []);
 
   const handleAuth = async (e) => {
     e.preventDefault();
@@ -39,6 +72,28 @@ export default function Auth() {
 
   const handleGoogleLogin = async () => {
     try {
+      if (Capacitor.isNativePlatform()) {
+        setLoading(true);
+        const { data, error } = await supabase.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            redirectTo: 'com.ayush.euphony://auth-callback',
+            skipBrowserRedirect: true,
+            queryParams: {
+              prompt: 'select_account'
+            }
+          }
+        });
+        if (error) throw error;
+        if (data?.url && window.EuphonyNativeMedia?.openAuthTab) {
+          window.EuphonyNativeMedia.openAuthTab(data.url);
+        } else if (data?.url) {
+          window.location.href = data.url;
+        }
+        setLoading(false);
+        return;
+      }
+
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
@@ -50,6 +105,7 @@ export default function Auth() {
       });
       if (error) throw error;
     } catch (error) {
+      setLoading(false);
       alert(error.error_description || error.message);
     }
   };

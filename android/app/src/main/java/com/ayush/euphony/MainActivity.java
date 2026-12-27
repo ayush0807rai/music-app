@@ -4,6 +4,7 @@ import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Window;
@@ -24,6 +25,32 @@ public class MainActivity extends BridgeActivity {
     private static WeakReference<MainActivity> instanceRef = new WeakReference<>(null);
     private int lastTopInsetDp = 0;
     private int lastBottomInsetDp = 0;
+    private String pendingOAuthUrl = null;
+
+    private void handleOAuthIntent(Intent intent) {
+        if (intent == null) return;
+        Uri data = intent.getData();
+        if (data != null && "com.ayush.euphony".equals(data.getScheme()) && "auth-callback".equals(data.getHost())) {
+            final String callbackUrl = data.toString();
+            pendingOAuthUrl = callbackUrl;
+            dispatchOAuthCallback(callbackUrl);
+        }
+    }
+
+    private void dispatchOAuthCallback(final String callbackUrl) {
+        if (callbackUrl == null || callbackUrl.isEmpty()) return;
+        runOnUiThread(() -> {
+            try {
+                WebView webView = getBridge().getWebView();
+                if (webView != null) {
+                    String safeUrl = callbackUrl.replace("\\", "\\\\").replace("'", "\\'");
+                    String js = "window.dispatchEvent(new CustomEvent('euphony-oauth-callback',{detail:{url:'" + safeUrl + "'}}));";
+                    webView.evaluateJavascript(js, null);
+                    pendingOAuthUrl = null;
+                }
+            } catch (Exception ignored) {}
+        });
+    }
 
     public static void dispatchMediaAction(final String action, final double positionSec) {
         final MainActivity activity = instanceRef.get();
@@ -106,6 +133,15 @@ public class MainActivity extends BridgeActivity {
                 webView.postDelayed(this::injectSafeAreaInsets, 1200);
             }
         } catch (Exception ignored) {}
+
+        handleOAuthIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleOAuthIntent(intent);
     }
 
     @Override
@@ -113,6 +149,15 @@ public class MainActivity extends BridgeActivity {
         super.onResume();
         instanceRef = new WeakReference<>(this);
         injectSafeAreaInsets();
+        if (pendingOAuthUrl != null) {
+            final String url = pendingOAuthUrl;
+            try {
+                WebView webView = getBridge().getWebView();
+                if (webView != null) {
+                    webView.postDelayed(() -> dispatchOAuthCallback(url), 300);
+                }
+            } catch (Exception ignored) {}
+        }
     }
 
     public class NativeMediaBridge {
@@ -157,6 +202,22 @@ public class MainActivity extends BridgeActivity {
                 intent.setAction(MediaPlaybackService.ACTION_STOP);
                 startService(intent);
             } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
+        public void openAuthTab(final String url) {
+            if (url == null || url.isEmpty()) return;
+            runOnUiThread(() -> {
+                try {
+                    Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                    Bundle customTabExtras = new Bundle();
+                    customTabExtras.putBinder("android.support.customtabs.extra.SESSION", null);
+                    intent.putExtras(customTabExtras);
+                    intent.putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", Color.parseColor("#000000"));
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NO_HISTORY);
+                    startActivity(intent);
+                } catch (Exception ignored) {}
+            });
         }
 
         @JavascriptInterface
