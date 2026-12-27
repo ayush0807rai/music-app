@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { supabase } from "./supabase";
 import { Capacitor } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import Auth from "./Auth";
 import { AVAILABLE_MOODS, getSongMoods, suggestMood, getCustomMoodOverrides, setCustomSongMood, getMoodEmoji } from "./moods";
@@ -1719,7 +1720,6 @@ export default function App() {
   const { render: renderTrackOptions, isClosing: trackOptionsClosing } = useAnimatedPresence(showTrackOptionsModal, null, 300);
   const { render: renderTrackArtists, isClosing: trackArtistsClosing } = useAnimatedPresence(showTrackArtistsModal, null, 300);
   const { render: renderSongForPlaylist, isClosing: songForPlaylistClosing, data: safeSongForPlaylist } = useAnimatedPresence(!!songForPlaylistModal, songForPlaylistModal, 300);
-  const { render: renderMobilePlayer, isClosing: mobilePlayerClosing } = useAnimatedPresence(isMobilePlayerOpen, null, 400);
   const { render: renderQueueToast, isClosing: queueToastClosing, data: safeQueueToast } = useAnimatedPresence(!!queueToast, queueToast, 300);
   const { render: renderExitToast, isClosing: exitToastClosing } = useAnimatedPresence(showExitToast, null, 300);
   const { render: renderShortcuts, isClosing: shortcutsClosing } = useAnimatedPresence(showShortcutsModal, null, 250);
@@ -2911,7 +2911,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const handlePopState = () => {
+    const processBackNavigation = (isNativeHardwareBack = false) => {
       const s = stateRefs.current;
       let handled = false;
 
@@ -3011,17 +3011,77 @@ export default function App() {
         if (!exitWarningRef.current) {
           exitWarningRef.current = true;
           setShowExitToast(true);
-          // Push a unique hash so Chrome respects the push state and traps them for the first back press
-          window.history.pushState({ page: 'euphony-exit' }, '', window.location.pathname + window.location.search + '#exit');
+          if (!isNativeHardwareBack) {
+            // Push a unique hash so Chrome respects the push state and traps them for the first back press
+            window.history.pushState({ page: 'euphony-exit' }, '', window.location.pathname + window.location.search + '#exit');
+          }
           setTimeout(() => { exitWarningRef.current = false; setShowExitToast(false); }, 2500);
         } else {
-          // Actually exit the app on the second consecutive back press
-          window.history.back();
+          exitWarningRef.current = false;
+          setShowExitToast(false);
+          if (Capacitor.isNativePlatform()) {
+            // Minimize to background cleanly while MediaPlaybackService keeps music playing until swiped/closed from Recents
+            CapApp.minimizeApp().catch(() => {});
+          } else {
+            // Actually exit the app on the second consecutive back press
+            window.history.back();
+          }
         }
       }
     };
+
+    const handlePopState = () => processBackNavigation(false);
     window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+
+    let nativeBackListener = null;
+    if (Capacitor.isNativePlatform()) {
+      CapApp.addListener('backButton', () => {
+        processBackNavigation(true);
+      }).then(listener => {
+        nativeBackListener = listener;
+      }).catch(() => {});
+    }
+
+    let urlOpenListener = null;
+    if (Capacitor.isNativePlatform()) {
+      CapApp.addListener('appUrlOpen', ({ url }) => {
+        if (!url) return;
+        try {
+          const parsed = new URL(url);
+          const sId = parsed.searchParams.get('song');
+          const jId = parsed.searchParams.get('jam');
+          if (sId) {
+            supabase.from('songs').select('*').eq('id', sId).single().then(({ data: song, error }) => {
+              if (!error && song) {
+                setPlaylist(prev => {
+                  const nextList = prev.some(x => x.id === song.id) ? prev : [song, ...prev];
+                  const idx = nextList.findIndex(x => x.id === song.id);
+                  if (idx !== -1) handlePlaySong(idx, nextList, "Shared Song");
+                  return nextList;
+                });
+                triggerToast(`Playing shared song: "${song.title}"`);
+              }
+            }).catch(() => {});
+          } else if (jId) {
+            const clean = jId.trim().toUpperCase();
+            setShowMixer(false);
+            setFullscreenView(prev => (prev === "mixer" ? "art" : prev));
+            setStemVolumes({ vocals: 1, drums: 1, bass: 1, other: 1 });
+            setIsJamHost(false);
+            setJamRoomId(clean);
+            triggerToast(`Connected to Live Jam Session: ${clean}`);
+          }
+        } catch (_) {}
+      }).then(listener => {
+        urlOpenListener = listener;
+      }).catch(() => {});
+    }
+
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      nativeBackListener?.remove?.();
+      urlOpenListener?.remove?.();
+    };
   }, []);
 
   useEffect(() => {
@@ -6072,11 +6132,14 @@ export default function App() {
   const handleShareSong = useCallback((song, e) => {
     if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
     if (!song) return;
-    const shareUrl = `${window.location.origin}${window.location.pathname}?song=${song.id}`;
+    const publicBase = Capacitor.isNativePlatform()
+      ? 'https://euphony-music.vercel.app/'
+      : `${window.location.origin}${window.location.pathname}`;
+    const shareUrl = `${publicBase}?song=${song.id}`;
     if (navigator.share) {
       navigator.share({
         title: song.title || 'Euphony Song',
-        text: `Listen to "${song.title || 'Unknown'}" by ${song.artist || 'Unknown'} on Euphony!`,
+        text: `Listen to "${song.title || 'Unknown'}" by ${song.artist || 'Unknown'} on Euphony:\n${shareUrl}`,
         url: shareUrl
       }).catch(err => {
         if (err.name !== 'AbortError') {
@@ -6250,7 +6313,10 @@ export default function App() {
   const shareJamRoom = useCallback((e) => {
     if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
     if (!jamRoomId) return;
-    const shareUrl = `${window.location.origin}${window.location.pathname}?jam=${jamRoomId}`;
+    const publicBase = Capacitor.isNativePlatform()
+      ? 'https://euphony-music.vercel.app/'
+      : `${window.location.origin}${window.location.pathname}`;
+    const shareUrl = `${publicBase}?jam=${jamRoomId}`;
     if (navigator.share) {
       navigator.share({
         title: "Join my Live Jam on Euphony!",
@@ -7164,7 +7230,9 @@ export default function App() {
                   backgroundPosition: "center",
                   filter: filterStyle,
                   opacity: opacityStyle,
-                  transform: "scale(1.2)",
+                  transform: "translate3d(0, 0, 0) scale(1.2)",
+                  backfaceVisibility: "hidden",
+                  willChange: "opacity",
                   zIndex: 0
                 }}
               />
@@ -7210,7 +7278,9 @@ export default function App() {
                   backgroundPosition: "center",
                   filter: filterStyle,
                   opacity: opacityStyle,
-                  transform: "scale(1.2)",
+                  transform: "translate3d(0, 0, 0) scale(1.2)",
+                  backfaceVisibility: "hidden",
+                  willChange: "opacity",
                   zIndex: 0
                 }}
               />
@@ -7678,12 +7748,14 @@ export default function App() {
         
         @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
         @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
-        @keyframes slideUp { 0% { transform: translateY(100%); } 99% { transform: translateY(0); } 100% { transform: none; } }
-        @keyframes slideDown { to { transform: translateY(100%); } }
-        @keyframes popIn { 0% { opacity: 0; transform: scale(0.95); } 99% { transform: scale(1); opacity: 1; } 100% { transform: none; opacity: 1; } }
-        @keyframes popOut { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.95); } }
-        @keyframes toastUp { 0% { opacity: 0; transform: translate(-50%, 20px); } 99% { transform: translate(-50%, 0); opacity: 1; } 100% { transform: translateX(-50%); opacity: 1; } }
-        @keyframes toastDown { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, 20px); } }
+        @keyframes slideUp { 0% { transform: translate3d(0, 100%, 0); } 99% { transform: translate3d(0, 0, 0); } 100% { transform: none; } }
+        @keyframes slideDown { to { transform: translate3d(0, 100%, 0); } }
+        @keyframes playerDrawerUp { from { transform: translate3d(0, 100%, 0); } to { transform: translate3d(0, 0, 0); } }
+        @keyframes playerDrawerDown { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, 100%, 0); } }
+        @keyframes popIn { 0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.95); } 99% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; } 100% { transform: none; opacity: 1; } }
+        @keyframes popOut { from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } to { opacity: 0; transform: translate3d(0, 0, 0) scale(0.95); } }
+        @keyframes toastUp { 0% { opacity: 0; transform: translate3d(-50%, 20px, 0); } 99% { transform: translate3d(-50%, 0, 0); opacity: 1; } 100% { transform: translate3d(-50%, 0, 0); opacity: 1; } }
+        @keyframes toastDown { from { opacity: 1; transform: translate3d(-50%, 0, 0); } to { opacity: 0; transform: translate3d(-50%, 20px, 0); } }
         @keyframes bounceEq { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
         
         @keyframes crossfade-art-fade-out {
@@ -7695,14 +7767,16 @@ export default function App() {
           100% { opacity: 1; }
         }
 
-        .fade-enter { animation: fadeIn 0.3s ease-out forwards; }
-        .fade-exit { animation: fadeOut 0.3s ease-out forwards; }
-        .slide-up-enter { animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-        .slide-down-exit { animation: slideDown 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-        .pop-enter { animation: popIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-        .pop-exit { animation: popOut 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-        .toast-enter { animation: toastUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-        .toast-exit { animation: toastDown 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .fade-enter { animation: fadeIn 0.28s ease-out forwards; will-change: opacity; }
+        .fade-exit { animation: fadeOut 0.28s ease-out forwards; will-change: opacity; }
+        .slide-up-enter { animation: slideUp 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards; will-change: transform; backface-visibility: hidden; }
+        .slide-down-exit { animation: slideDown 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards; will-change: transform; backface-visibility: hidden; }
+        .player-drawer-enter { animation: playerDrawerUp 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards; will-change: transform; backface-visibility: hidden; contain: layout style paint; isolation: isolate; }
+        .player-drawer-exit { animation: playerDrawerDown 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards; will-change: transform; backface-visibility: hidden; contain: layout style paint; isolation: isolate; }
+        .pop-enter { animation: popIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards; will-change: transform, opacity; backface-visibility: hidden; }
+        .pop-exit { animation: popOut 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards; will-change: transform, opacity; backface-visibility: hidden; }
+        .toast-enter { animation: toastUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards; will-change: transform, opacity; }
+        .toast-exit { animation: toastDown 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards; will-change: transform, opacity; }
         
         .hover-effect { transition: transform 0.2s ease, opacity 0.2s ease; }
         @media (hover: hover) and (pointer: fine) {
@@ -9275,7 +9349,10 @@ export default function App() {
                   </button>
                   <button
                     onClick={() => {
-                      navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}?jam=${jamRoomId}`).then(() => {
+                      const publicBase = Capacitor.isNativePlatform()
+                        ? 'https://euphony-music.vercel.app/'
+                        : `${window.location.origin}${window.location.pathname}`;
+                      navigator.clipboard.writeText(`${publicBase}?jam=${jamRoomId}`).then(() => {
                         triggerToast("Jam link copied to clipboard!");
                       });
                     }}
@@ -10807,16 +10884,26 @@ export default function App() {
         </div>
       )}
 
-      {/* FULL-SCREEN MOBILE PLAYER */}
-      {renderMobilePlayer && (
-        <div className={mobilePlayerClosing ? "slide-down-exit" : "slide-up-enter"} style={{ 
+      {/* FULL-SCREEN MOBILE PLAYER (Pre-mounted GPU layer for instant 60/120fps slide on first tap) */}
+      {!isDesktop && currentTrack && (
+        <div style={{ 
           position: "fixed", 
           inset: 0, 
           zIndex: 4000, 
           backgroundColor: isDarkMode ? (dominantRgb ? `rgb(${Math.round(dominantRgb.r * 0.08 + 6)}, ${Math.round(dominantRgb.g * 0.08 + 8)}, ${Math.round(dominantRgb.b * 0.08 + 12)})` : "#070A11") : "#F4EFE6",
           display: "flex", 
           flexDirection: "column", 
-          overflow: "hidden" 
+          overflow: "hidden",
+          transform: isMobilePlayerOpen ? "translate3d(0, 0, 0)" : "translate3d(0, 100%, 0)",
+          visibility: isMobilePlayerOpen ? "visible" : "hidden",
+          pointerEvents: isMobilePlayerOpen ? "auto" : "none",
+          transition: isMobilePlayerOpen
+            ? "transform 0.36s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0s"
+            : "transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.36s",
+          willChange: "transform",
+          backfaceVisibility: "hidden",
+          contain: "layout style paint",
+          isolation: "isolate"
         }}>
           {/* Guaranteed 100% Opaque Solid Base */}
           <div
@@ -10831,7 +10918,9 @@ export default function App() {
           {/* Dynamic Ambient Blurred Cover Art Backdrop & Theme Shade */}
           {renderCrossfadingBackdrop(
             currentTrack?.poster_url,
-            isDarkMode ? "blur(80px) brightness(0.82) saturate(160%)" : "blur(80px) brightness(0.98) saturate(155%)",
+            Capacitor.isNativePlatform()
+              ? (isDarkMode ? "blur(36px) brightness(0.82) saturate(160%)" : "blur(36px) brightness(0.98) saturate(155%)")
+              : (isDarkMode ? "blur(80px) brightness(0.82) saturate(160%)" : "blur(80px) brightness(0.98) saturate(155%)"),
             isDarkMode ? 0.58 : 0.42,
             { top: "-20%", left: "-20%", width: "140%", height: "140%" },
             songTheme.mobilePlayerBg,

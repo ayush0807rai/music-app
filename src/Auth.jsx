@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
+import { App as CapApp } from "@capacitor/app";
 import { supabase } from "./supabase";
 import { Loader2, Music } from "lucide-react";
 
@@ -13,14 +14,17 @@ export default function Auth() {
   const [focusedField, setFocusedField] = useState(null);
 
   useEffect(() => {
-    const handleOAuthCallback = async (e) => {
-      const callbackUrl = e?.detail?.url;
+    const processAuthUrl = async (callbackUrl) => {
       if (!callbackUrl) return;
+      if (!callbackUrl.includes('access_token=') && !callbackUrl.includes('code=') && !callbackUrl.includes('error=')) return;
       setLoading(true);
       try {
         const parsed = new URL(callbackUrl);
         const hashParams = new URLSearchParams(parsed.hash ? parsed.hash.replace(/^#/, '') : '');
         const queryParams = parsed.searchParams;
+
+        const authErr = hashParams.get('error_description') || queryParams.get('error_description') || hashParams.get('error') || queryParams.get('error');
+        if (authErr) throw new Error(authErr);
 
         const access_token = hashParams.get('access_token') || queryParams.get('access_token');
         const refresh_token = hashParams.get('refresh_token') || queryParams.get('refresh_token');
@@ -40,8 +44,27 @@ export default function Auth() {
       }
     };
 
+    const handleOAuthCallback = (e) => processAuthUrl(e?.detail?.url);
     window.addEventListener('euphony-oauth-callback', handleOAuthCallback);
-    return () => window.removeEventListener('euphony-oauth-callback', handleOAuthCallback);
+
+    let urlListener = null;
+    let resumeListener = null;
+    if (Capacitor.isNativePlatform()) {
+      const pending = window.EuphonyNativeMedia?.consumePendingOAuthUrl?.();
+      if (pending) processAuthUrl(pending);
+
+      CapApp.addListener('appUrlOpen', ({ url }) => processAuthUrl(url)).then(l => { urlListener = l; }).catch(() => {});
+      CapApp.addListener('resume', () => {
+        const p = window.EuphonyNativeMedia?.consumePendingOAuthUrl?.();
+        if (p) processAuthUrl(p);
+      }).then(l => { resumeListener = l; }).catch(() => {});
+    }
+
+    return () => {
+      window.removeEventListener('euphony-oauth-callback', handleOAuthCallback);
+      urlListener?.remove?.();
+      resumeListener?.remove?.();
+    };
   }, []);
 
   const handleAuth = async (e) => {
@@ -50,7 +73,7 @@ export default function Auth() {
     try {
       if (isForgotPassword) {
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: window.location.origin
+          redirectTo: Capacitor.isNativePlatform() ? 'com.ayush.euphony://auth-callback' : window.location.origin
         });
         if (error) throw error;
         alert("Password reset link sent! Check your email.");

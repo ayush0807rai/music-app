@@ -30,10 +30,17 @@ public class MainActivity extends BridgeActivity {
     private void handleOAuthIntent(Intent intent) {
         if (intent == null) return;
         Uri data = intent.getData();
-        if (data != null && "com.ayush.euphony".equals(data.getScheme()) && "auth-callback".equals(data.getHost())) {
-            final String callbackUrl = data.toString();
-            pendingOAuthUrl = callbackUrl;
-            dispatchOAuthCallback(callbackUrl);
+        if (data != null) {
+            final String incomingUrl = data.toString();
+            if ("com.ayush.euphony".equals(data.getScheme()) && "auth-callback".equals(data.getHost())) {
+                pendingOAuthUrl = incomingUrl;
+                dispatchOAuthCallback(incomingUrl);
+            } else if ("https".equals(data.getScheme()) && "euphony-music.vercel.app".equals(data.getHost())) {
+                if (incomingUrl.contains("access_token=") || incomingUrl.contains("code=")) {
+                    pendingOAuthUrl = incomingUrl;
+                    dispatchOAuthCallback(incomingUrl);
+                }
+            }
         }
     }
 
@@ -46,7 +53,6 @@ public class MainActivity extends BridgeActivity {
                     String safeUrl = callbackUrl.replace("\\", "\\\\").replace("'", "\\'");
                     String js = "window.dispatchEvent(new CustomEvent('euphony-oauth-callback',{detail:{url:'" + safeUrl + "'}}));";
                     webView.evaluateJavascript(js, null);
-                    pendingOAuthUrl = null;
                 }
             } catch (Exception ignored) {}
         });
@@ -203,6 +209,13 @@ public class MainActivity extends BridgeActivity {
                 intent.setAction(MediaPlaybackService.ACTION_STOP);
                 startService(intent);
             } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
+        public String consumePendingOAuthUrl() {
+            String url = pendingOAuthUrl;
+            pendingOAuthUrl = null;
+            return url != null ? url : "";
         }
 
         @JavascriptInterface

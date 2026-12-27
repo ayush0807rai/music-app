@@ -14,6 +14,7 @@ import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -35,6 +36,7 @@ public class MediaPlaybackService extends Service {
 
     private MediaSession mediaSession;
     private NotificationManager notificationManager;
+    private PowerManager.WakeLock wakeLock;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     private String currentTitle = "Euphony";
@@ -51,6 +53,13 @@ public class MediaPlaybackService extends Service {
     public void onCreate() {
         super.onCreate();
         notificationManager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        try {
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            if (pm != null) {
+                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Euphony::MediaPlaybackWakeLock");
+                wakeLock.setReferenceCounted(false);
+            }
+        } catch (Exception ignored) {}
         createNotificationChannel();
 
         mediaSession = new MediaSession(this, "EuphonyMediaSession");
@@ -276,6 +285,9 @@ public class MediaPlaybackService extends Service {
 
         try {
             if (isPlaying) {
+                if (wakeLock != null && !wakeLock.isHeld()) {
+                    wakeLock.acquire(4 * 60 * 60 * 1000L);
+                }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
                 } else {
@@ -283,6 +295,9 @@ public class MediaPlaybackService extends Service {
                 }
                 isForeground = true;
             } else {
+                if (wakeLock != null && wakeLock.isHeld()) {
+                    wakeLock.release();
+                }
                 if (isForeground) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                         stopForeground(STOP_FOREGROUND_DETACH);
@@ -323,8 +338,40 @@ public class MediaPlaybackService extends Service {
     }
 
     @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        isPlaying = false;
+        MainActivity.dispatchMediaAction("pause", -1);
+        try {
+            if (wakeLock != null && wakeLock.isHeld()) {
+                wakeLock.release();
+            }
+        } catch (Exception ignored) {}
+        if (mediaSession != null) {
+            try { mediaSession.setActive(false); } catch (Exception ignored) {}
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(STOP_FOREGROUND_REMOVE);
+            } else {
+                stopForeground(true);
+            }
+            isForeground = false;
+            if (notificationManager != null) {
+                notificationManager.cancel(NOTIFICATION_ID);
+            }
+        } catch (Exception ignored) {}
+        stopSelf();
+        super.onTaskRemoved(rootIntent);
+    }
+
+    @Override
     public void onDestroy() {
         super.onDestroy();
+        try {
+            if (wakeLock != null && wakeLock.isHeld()) {
+                wakeLock.release();
+            }
+        } catch (Exception ignored) {}
         if (mediaSession != null) {
             mediaSession.setActive(false);
             mediaSession.release();

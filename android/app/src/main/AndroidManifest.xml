@@ -31,11 +31,19 @@
                 <data android:scheme="com.ayush.euphony" android:host="auth-callback" />
             </intent-filter>
 
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="euphony-music.vercel.app" />
+            </intent-filter>
+
         </activity>
 
         <service
             android:name=".MediaPlaybackService"
             android:exported="false"
+            android:stopWithTask="false"
             android:foregroundServiceType="mediaPlayback" />
 
         <provider

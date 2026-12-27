@@ -1,5 +1,6 @@
 // src/components/SpotifyWrappedModal.jsx
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { Capacitor } from "@capacitor/core";
 import { X, Play, Pause, Share2, Download, RotateCcw, Sparkles, Music, Clock, Lock, Check, Award, Volume2, VolumeX, Link as LinkIcon } from "lucide-react";
 import { encodeWrappedSharePayload } from "../statsManager";
 
@@ -495,7 +496,8 @@ export default function SpotifyWrappedModal({ wrappedData, onClose }) {
 
   const shareWrappedLink = async () => {
     try {
-      const shareUrl = `${window.location.origin}${window.location.pathname}?wrapped=${encodeWrappedSharePayload(wrappedData)}`;
+      const publicOrigin = Capacitor.isNativePlatform() ? "https://euphony-music.vercel.app" : window.location.origin;
+      const shareUrl = `${publicOrigin}${Capacitor.isNativePlatform() ? "/" : window.location.pathname}?wrapped=${encodeWrappedSharePayload(wrappedData)}`;
       const title = `${userName}'s ${year} Euphony Wrapped`;
       const text = `Check out my ${year} Euphony Wrapped:\n🎵 ${totalMinutes.toLocaleString()} minutes listened\n🎤 Top Artist: ${topArtist?.name || "Music"}\n🔥 #1 Song: ${topSong?.title || "Favorites"}\n✨ Vibe: ${topMood?.name || "Soulful"}\n\nExperience my Wrapped here:`;
 
