@@ -371,6 +371,15 @@ public class MediaPlaybackService extends Service {
                 if (wakeLock != null && wakeLock.isHeld()) {
                     wakeLock.release();
                 }
+                // Satisfy Android 12-17+ startForegroundService contract before detaching when paused
+                if (!isForeground) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+                    } else {
+                        startForeground(NOTIFICATION_ID, notification);
+                    }
+                    isForeground = true;
+                }
                 if (isForeground) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                         stopForeground(STOP_FOREGROUND_DETACH);
