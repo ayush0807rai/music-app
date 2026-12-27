@@ -737,7 +737,18 @@ export default function App() {
   const [outgoingTrackForArt, setOutgoingTrackForArt] = useState(null);
   const [outgoingDominantRgb, setOutgoingDominantRgb] = useState(null);
   const [artTransitionDuration, setArtTransitionDuration] = useState(0);
+  const [artTransitionDir, setArtTransitionDir] = useState('fade');
+  const artTransitionDirRef = useRef('fade');
   const artTransitionTimerRef = useRef(null);
+  const recentRecordTimerRef = useRef(null);
+
+  const getBackdropThumbUrl = (url) => {
+    if (!url || typeof url !== 'string') return url;
+    if (url.includes('res.cloudinary.com') && url.includes('/image/upload/') && !url.includes('/w_')) {
+      return url.replace('/image/upload/', '/image/upload/w_96,c_scale,q_auto:low/');
+    }
+    return url;
+  };
 
   const songTheme = getSongThemeGradients(dominantRgb, isDarkMode);
   const outgoingSongTheme = useMemo(() => {
@@ -2042,12 +2053,14 @@ export default function App() {
     const trackId = currentTrack.id || currentTrack.title || "active_track";
     const cacheKey = `euphony_color_${trackId}`;
 
+    let hasInstantCache = false;
     // 1. Instant check from localStorage
     try {
       const cached = localStorage.getItem(cacheKey);
       if (cached) {
         const parsed = JSON.parse(cached);
         if (parsed?.r !== undefined && parsed?.g !== undefined && parsed?.b !== undefined) {
+          hasInstantCache = true;
           setDominantRgb(parsed);
           setDominantColor(`rgb(${parsed.r}, ${parsed.g}, ${parsed.b})`);
         }
@@ -2152,10 +2165,14 @@ export default function App() {
         .catch(() => {});
     };
 
-    img.src = targetUrl;
+    const fetchTimerId = setTimeout(() => {
+      if (!isSubscribed) return;
+      img.src = targetUrl;
+    }, hasInstantCache ? 0 : 410);
 
     return () => {
       isSubscribed = false;
+      clearTimeout(fetchTimerId);
     };
   }, [currentTrack?.id, currentTrack?.poster_url]);
 
@@ -2277,7 +2294,7 @@ export default function App() {
       } catch (_) {}
     };
     syncNativeStatusBar();
-  }, [isDarkMode, isMobilePlayerOpen, dominantRgb]);
+  }, [isDarkMode]);
 
   const [upcomingSourceList, setUpcomingSourceList] = useState([]);
   const [playbackHistory, setPlaybackHistory] = useState(() => {
@@ -2294,6 +2311,33 @@ export default function App() {
   }, [userQueue, queueCurrentTrack, playbackHistory]);
 
   const nextTrackInLine = userQueue.length > 0 ? userQueue[0] : (upcomingSourceList.length > 0 ? upcomingSourceList[0].track : (playbackQueue.length > 1 ? playbackQueue[(playbackIndex + 1) % playbackQueue.length] : null));
+
+  // Pre-decode adjacent covers & small blurred backdrop thumbs so Next/Prev skips animate with zero image decode stutter
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const urls = new Set();
+      if (nextTrackInLine?.poster_url) urls.add(nextTrackInLine.poster_url);
+      if (upcomingSourceList[1]?.track?.poster_url) urls.add(upcomingSourceList[1].track.poster_url);
+      if (playbackQueue.length > 1) {
+        const prevIdx = playbackIndex > 0 ? playbackIndex - 1 : playbackQueue.length - 1;
+        if (playbackQueue[prevIdx]?.poster_url) urls.add(playbackQueue[prevIdx].poster_url);
+      }
+      urls.forEach((rawUrl) => {
+        try {
+          const fullImg = new Image();
+          fullImg.src = rawUrl;
+          fullImg.decode?.().catch(() => {});
+          const thumbUrl = getBackdropThumbUrl(rawUrl);
+          if (thumbUrl && thumbUrl !== rawUrl) {
+            const thumbImg = new Image();
+            thumbImg.src = thumbUrl;
+            thumbImg.decode?.().catch(() => {});
+          }
+        } catch (_) {}
+      });
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [currentTrack?.id, playbackIndex, nextTrackInLine?.id, playbackQueue.length]);
   const { render: renderDesktopFullscreen, isClosing: desktopFullscreenClosing } = useAnimatedPresence(isDesktop && !!currentTrack && isDesktopFullscreen, null, 250);
   const { render: renderFullscreenQueue, isClosing: fullscreenQueueClosing } = useAnimatedPresence(showFullscreenQueueModal, null, 250);
 
@@ -4539,28 +4583,54 @@ export default function App() {
   const playTrackWithMetadata = (track, audioEl, cacheMap, skipJamBroadcast = false) => {
     if (!audioEl || !track) return;
     if (track?.id) {
-      const updatedRecent = recordRecentlyPlayed(track, session?.user?.id);
-      if (updatedRecent && Array.isArray(updatedRecent)) {
-        setRecentlyPlayedIds(updatedRecent.slice(0, 30));
-      }
+      if (recentRecordTimerRef.current) clearTimeout(recentRecordTimerRef.current);
+      const deferredTrack = track;
+      const deferredUserId = session?.user?.id;
+      recentRecordTimerRef.current = setTimeout(() => {
+        const updatedRecent = recordRecentlyPlayed(deferredTrack, deferredUserId);
+        if (updatedRecent && Array.isArray(updatedRecent)) {
+          setRecentlyPlayedIds(updatedRecent.slice(0, 30));
+        }
+      }, 420);
     }
     if (track?.poster_url) {
       try {
         const preImg = new Image();
         preImg.src = track.poster_url;
+        preImg.decode?.().catch(() => {});
+        const thumbUrl = getBackdropThumbUrl(track.poster_url);
+        if (thumbUrl !== track.poster_url) {
+          const preThumb = new Image();
+          preThumb.src = thumbUrl;
+          preThumb.decode?.().catch(() => {});
+        }
       } catch (e) {}
     }
     const prevTrack = currentTrackRef.current || currentTrack;
     if (prevTrack && track && (prevTrack.id !== track.id || prevTrack.title !== track.title) && !isCrossfadingRef.current) {
+      const nextDir = artTransitionDirRef.current || 'fade';
+      artTransitionDirRef.current = 'fade';
+      setArtTransitionDir(nextDir);
       setOutgoingTrackForArt(prevTrack);
       setOutgoingDominantRgb(dominantRgbRef.current || dominantRgb);
-      setArtTransitionDuration(0.45);
+      try {
+        const incomingId = track.id || track.title || "active_track";
+        const cached = localStorage.getItem(`euphony_color_${incomingId}`);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed?.r !== undefined && parsed?.g !== undefined && parsed?.b !== undefined) {
+            setDominantRgb(parsed);
+            setDominantColor(`rgb(${parsed.r}, ${parsed.g}, ${parsed.b})`);
+          }
+        }
+      } catch (_) {}
+      setArtTransitionDuration(0.36);
       if (artTransitionTimerRef.current) clearTimeout(artTransitionTimerRef.current);
       artTransitionTimerRef.current = setTimeout(() => {
         setOutgoingTrackForArt(null);
         setOutgoingDominantRgb(null);
         setArtTransitionDuration(0);
-      }, 500);
+      }, 410);
     }
     if (pendingListenDurationRef.current > 0.1 && currentTrack?.id) {
       recordListeningDuration(currentTrack.id, pendingListenDurationRef.current);
@@ -5537,6 +5607,7 @@ export default function App() {
 
   const handleNext = (e, isAutoCrossfade = false) => {
     if (e) e.stopPropagation();
+    artTransitionDirRef.current = 'next';
     stopCrossfade(false);
     
     const currentQ = userQueueRef.current || userQueue;
@@ -5633,6 +5704,7 @@ export default function App() {
 
   const handlePrev = (e) => {
     if (e) e.stopPropagation();
+    artTransitionDirRef.current = 'prev';
     if (isCrossfadingRef.current) {
       stopCrossfade(false);
     }
@@ -7080,14 +7152,17 @@ export default function App() {
       );
     }
 
-    const animSecs = Math.max(artTransitionDuration, 0.4);
+    const animSecs = Math.max(artTransitionDuration, 0.36);
+    const dir = artTransitionDir || 'fade';
+    const outAnimName = dir === 'next' ? 'track-slide-out-next' : (dir === 'prev' ? 'track-slide-out-prev' : 'crossfade-art-fade-out');
+    const inAnimName = dir === 'next' ? 'track-slide-in-next' : (dir === 'prev' ? 'track-slide-in-prev' : 'crossfade-art-fade-in');
 
     return (
-      <div style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden", borderRadius: rounded }}>
-        {/* Outgoing Poster Layer: remains steady at zIndex: 1 underneath incoming layer during crossfade */}
+      <div style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden", borderRadius: rounded, backgroundColor: "rgba(15, 23, 42, 0.25)", contain: "layout style paint" }}>
+        {/* Outgoing Poster Layer */}
         {isTransitioning && outgoingPoster && (
           <img
-            key={`cover-${outgoingPoster}`}
+            key={`out-cover-${outgoingTrackForArt?.id || outgoingPoster}`}
             src={outgoingPoster}
             alt=""
             loading="eager"
@@ -7100,20 +7175,17 @@ export default function App() {
               height: "100%",
               objectFit: "cover",
               zIndex: 1,
-              willChange: "opacity",
-              transform: "translate3d(0, 0, 0)",
+              willChange: "transform, opacity",
               backfaceVisibility: "hidden",
               pointerEvents: "none",
-              ...(!currentPoster ? {
-                animation: `crossfade-art-fade-out ${animSecs}s cubic-bezier(0.22, 1, 0.36, 1) forwards`
-              } : {})
+              animation: `${outAnimName} ${animSecs}s cubic-bezier(0.22, 1, 0.36, 1) both`
             }}
           />
         )}
-        {/* Current Poster Layer: sits on top at zIndex: 2 with stable key so DOM node is preserved seamlessly after fade */}
+        {/* Current Poster Layer */}
         {currentPoster ? (
           <img
-            key={`cover-${currentPoster}`}
+            key={`cover-${currentTrack?.id || currentPoster}`}
             src={currentPoster}
             alt=""
             loading="eager"
@@ -7126,12 +7198,12 @@ export default function App() {
               height: "100%",
               objectFit: "cover",
               zIndex: 2,
-              willChange: "opacity",
+              willChange: "transform, opacity",
               transform: "translate3d(0, 0, 0)",
               backfaceVisibility: "hidden",
               pointerEvents: "none",
               ...(isTransitioning ? {
-                animation: `crossfade-art-fade-in ${animSecs}s cubic-bezier(0.22, 1, 0.36, 1) forwards`
+                animation: `${inAnimName} ${animSecs}s cubic-bezier(0.22, 1, 0.36, 1) both`
               } : {})
             }}
           />
@@ -7164,7 +7236,10 @@ export default function App() {
       artTransitionDuration > 0
     );
 
-    const animSecs = Math.max(artTransitionDuration, 0.4);
+    const animSecs = Math.max(artTransitionDuration, 0.36);
+    const dir = artTransitionDir || 'fade';
+    const outAnimName = dir === 'next' ? 'text-slide-out-next' : (dir === 'prev' ? 'text-slide-out-prev' : 'crossfade-art-fade-out');
+    const inAnimName = dir === 'next' ? 'text-slide-in-next' : (dir === 'prev' ? 'text-slide-in-prev' : 'crossfade-art-fade-in');
     const TitleElement = titleTag;
     const ArtistElement = artistTag;
 
@@ -7175,18 +7250,19 @@ export default function App() {
     const outgoingArtist = customArtistText ? customArtistText(outgoing) : (outgoing?.artist || "Unknown Artist");
 
     return (
-      <div style={{ display: "grid", gridTemplateColumns: "1fr", gridTemplateRows: "1fr", minWidth: 0, width: "100%", ...containerStyle }}>
-        {/* Outgoing track info: persistent key preserves existing DOM node when switching */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr", gridTemplateRows: "1fr", minWidth: 0, width: "100%", overflow: "hidden", contain: "layout style paint", ...containerStyle }}>
         {isTransitioning && outgoing && (
           <div
-            key={`info-${outgoing.id || outgoing.title}`}
+            key={`out-info-${outgoing.id || outgoing.title}`}
             style={{
               gridArea: "1 / 1",
               minWidth: 0,
               width: "100%",
               overflow: "hidden",
               zIndex: 1,
-              animation: `crossfade-art-fade-out ${animSecs}s cubic-bezier(0.4, 0, 0.2, 1) forwards`,
+              willChange: "transform, opacity",
+              backfaceVisibility: "hidden",
+              animation: `${outAnimName} ${animSecs}s cubic-bezier(0.22, 1, 0.36, 1) both`,
               pointerEvents: "none"
             }}
           >
@@ -7195,7 +7271,6 @@ export default function App() {
           </div>
         )}
 
-        {/* Incoming / Active track info: persistent key preserves DOM node seamlessly across states */}
         <div
           key={`info-${currentSong?.id || currentSong?.title || 'active'}`}
           style={{
@@ -7204,9 +7279,11 @@ export default function App() {
             width: "100%",
             overflow: "hidden",
             zIndex: 2,
+            willChange: "transform, opacity",
+            backfaceVisibility: "hidden",
             pointerEvents: "none",
             ...(isTransitioning ? {
-              animation: `crossfade-art-fade-in ${animSecs}s cubic-bezier(0.4, 0, 0.2, 1) forwards`
+              animation: `${inAnimName} ${animSecs}s cubic-bezier(0.22, 1, 0.36, 1) both`
             } : {})
           }}
         >
@@ -7226,7 +7303,7 @@ export default function App() {
       artTransitionDuration > 0
     );
 
-    const animSecs = Math.max(artTransitionDuration, 0.4);
+    const animSecs = Math.max(artTransitionDuration, 0.36);
     const incomingVal = (isFinite(currentDur) && currentDur > 0) ? currentDur : (currentTrack?.duration || (currentTrack?.id && STATIC_SONG_DURATIONS[currentTrack.id]) || 0);
     const incomingText = formatTime(incomingVal);
 
@@ -7236,8 +7313,8 @@ export default function App() {
 
       return (
         <span style={{ display: "inline-grid", gridTemplateColumns: "1fr", gridTemplateRows: "1fr", ...style }}>
-          <span style={{ gridArea: "1 / 1", animation: `crossfade-art-fade-out ${animSecs}s cubic-bezier(0.4, 0, 0.2, 1) forwards`, pointerEvents: "none" }}>{outgoingText}</span>
-          <span style={{ gridArea: "1 / 1", animation: `crossfade-art-fade-in ${animSecs}s cubic-bezier(0.4, 0, 0.2, 1) forwards`, pointerEvents: "none" }}>{incomingText}</span>
+          <span style={{ gridArea: "1 / 1", animation: `crossfade-art-fade-out ${animSecs}s cubic-bezier(0.22, 1, 0.36, 1) both`, pointerEvents: "none" }}>{outgoingText}</span>
+          <span style={{ gridArea: "1 / 1", animation: `crossfade-art-fade-in ${animSecs}s cubic-bezier(0.22, 1, 0.36, 1) both`, pointerEvents: "none" }}>{incomingText}</span>
         </span>
       );
     }
@@ -7255,6 +7332,7 @@ export default function App() {
   ) => {
     const outgoingPoster = outgoingTrackForArt?.poster_url;
     const isTransitioning = Boolean(
+      outgoingTrackForArt &&
       (outgoingPoster || outgoingGradientOverlay) &&
       (outgoingPoster !== currentPoster || outgoingGradientOverlay !== gradientOverlay) &&
       artTransitionDuration > 0
@@ -7262,7 +7340,9 @@ export default function App() {
 
     if (!currentPoster && !outgoingPoster && !gradientOverlay && !outgoingGradientOverlay) return null;
 
-    const animSecs = Math.max(artTransitionDuration, 1);
+    const animSecs = Math.max(artTransitionDuration, 0.36);
+    const smallOutgoing = getBackdropThumbUrl(outgoingPoster);
+    const smallCurrent = getBackdropThumbUrl(currentPoster);
 
     return (
       <div
@@ -7271,25 +7351,25 @@ export default function App() {
           inset: 0,
           overflow: "hidden",
           zIndex: 0,
-          pointerEvents: "none"
+          pointerEvents: "none",
+          contain: "layout style paint"
         }}
       >
-        {/* Outgoing Backdrop Layer: persistent key preserves existing DOM node when switching */}
-        {isTransitioning && (outgoingPoster || outgoingGradientOverlay) && (
+        {isTransitioning && (smallOutgoing || outgoingGradientOverlay) && (
           <div
-            key={`bd-${outgoingPoster || 'grad'}`}
+            key={`out-bd-${outgoingTrackForArt?.id || smallOutgoing || 'grad'}`}
             style={{
               position: "absolute",
               inset: 0,
               overflow: "hidden",
               zIndex: 0,
               pointerEvents: "none",
-              ...(!currentPoster && !gradientOverlay ? {
-                animation: `crossfade-art-fade-out ${animSecs}s cubic-bezier(0.4, 0, 0.2, 1) forwards`
-              } : {})
+              willChange: "opacity",
+              backfaceVisibility: "hidden",
+              animation: `crossfade-art-fade-out ${animSecs}s cubic-bezier(0.22, 1, 0.36, 1) both`
             }}
           >
-            {outgoingPoster && (
+            {smallOutgoing && (
               <div
                 style={{
                   position: "absolute",
@@ -7297,14 +7377,13 @@ export default function App() {
                   left: bounds.left,
                   width: bounds.width,
                   height: bounds.height,
-                  backgroundImage: `url(${outgoingPoster})`,
+                  backgroundImage: `url(${smallOutgoing})`,
                   backgroundSize: "cover",
                   backgroundPosition: "center",
                   filter: filterStyle,
                   opacity: opacityStyle,
                   transform: "translate3d(0, 0, 0) scale(1.2)",
                   backfaceVisibility: "hidden",
-                  willChange: "opacity",
                   zIndex: 0
                 }}
               />
@@ -7322,22 +7401,23 @@ export default function App() {
           </div>
         )}
 
-        {/* Incoming / Active Backdrop Layer: persistent key preserves DOM node seamlessly across states */}
-        {(currentPoster || gradientOverlay) && (
+        {(smallCurrent || gradientOverlay) && (
           <div
-            key={`bd-${currentPoster || 'grad'}`}
+            key={`bd-${currentTrack?.id || smallCurrent || 'grad'}`}
             style={{
               position: "absolute",
               inset: 0,
               overflow: "hidden",
               zIndex: 1,
               pointerEvents: "none",
+              willChange: "opacity",
+              backfaceVisibility: "hidden",
               ...(isTransitioning ? {
-                animation: `crossfade-art-fade-in ${animSecs}s cubic-bezier(0.4, 0, 0.2, 1) forwards`
+                animation: `crossfade-art-fade-in ${animSecs}s cubic-bezier(0.22, 1, 0.36, 1) both`
               } : {})
             }}
           >
-            {currentPoster && (
+            {smallCurrent && (
               <div
                 style={{
                   position: "absolute",
@@ -7345,14 +7425,13 @@ export default function App() {
                   left: bounds.left,
                   width: bounds.width,
                   height: bounds.height,
-                  backgroundImage: `url(${currentPoster})`,
+                  backgroundImage: `url(${smallCurrent})`,
                   backgroundSize: "cover",
                   backgroundPosition: "center",
                   filter: filterStyle,
                   opacity: opacityStyle,
                   transform: "translate3d(0, 0, 0) scale(1.2)",
                   backfaceVisibility: "hidden",
-                  willChange: "opacity",
                   zIndex: 0
                 }}
               />
@@ -7861,8 +7940,40 @@ export default function App() {
           100% { opacity: 0; transform: translate3d(0, 0, 0); }
         }
         @keyframes crossfade-art-fade-in {
-          0% { opacity: 0; transform: translate3d(0, 0, 0) scale(1.015); }
+          0% { opacity: 0; transform: translate3d(0, 0, 0); }
+          100% { opacity: 1; transform: translate3d(0, 0, 0); }
+        }
+        @keyframes track-slide-out-next {
+          0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+          100% { opacity: 0; transform: translate3d(-28px, 0, 0) scale(0.985); }
+        }
+        @keyframes track-slide-in-next {
+          0% { opacity: 0; transform: translate3d(28px, 0, 0) scale(0.985); }
           100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes track-slide-out-prev {
+          0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+          100% { opacity: 0; transform: translate3d(28px, 0, 0) scale(0.985); }
+        }
+        @keyframes track-slide-in-prev {
+          0% { opacity: 0; transform: translate3d(-28px, 0, 0) scale(0.985); }
+          100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+        }
+        @keyframes text-slide-out-next {
+          0% { opacity: 1; transform: translate3d(0, 0, 0); }
+          100% { opacity: 0; transform: translate3d(-14px, 0, 0); }
+        }
+        @keyframes text-slide-in-next {
+          0% { opacity: 0; transform: translate3d(14px, 0, 0); }
+          100% { opacity: 1; transform: translate3d(0, 0, 0); }
+        }
+        @keyframes text-slide-out-prev {
+          0% { opacity: 1; transform: translate3d(0, 0, 0); }
+          100% { opacity: 0; transform: translate3d(14px, 0, 0); }
+        }
+        @keyframes text-slide-in-prev {
+          0% { opacity: 0; transform: translate3d(-14px, 0, 0); }
+          100% { opacity: 1; transform: translate3d(0, 0, 0); }
         }
 
         .fade-enter { animation: fadeIn 0.28s ease-out forwards; will-change: opacity; }
