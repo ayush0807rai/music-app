@@ -9,7 +9,9 @@ import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.drawable.Icon;
 import android.media.MediaMetadata;
+import android.media.Rating;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Build;
@@ -68,6 +70,11 @@ public class MediaPlaybackService extends Service {
         createNotificationChannel();
 
         mediaSession = new MediaSession(this, "EuphonyMediaSession");
+        mediaSession.setRatingType(Rating.RATING_HEART);
+        Bundle sessionExtras = new Bundle();
+        sessionExtras.putBoolean("android.media.playback.ALWAYS_RESERVE_SPACE_FOR.ACTION_SKIP_TO_PREVIOUS", true);
+        sessionExtras.putBoolean("android.media.playback.ALWAYS_RESERVE_SPACE_FOR.ACTION_SKIP_TO_NEXT", true);
+        mediaSession.setExtras(sessionExtras);
         mediaSession.setFlags(
             MediaSession.FLAG_HANDLES_MEDIA_BUTTONS |
             MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS
@@ -101,9 +108,19 @@ public class MediaPlaybackService extends Service {
             }
 
             @Override
+            public void onSetRating(Rating rating) {
+                isLiked = rating != null && rating.hasHeart() ? rating.isRated() : !isLiked;
+                updateMediaSessionMetadata();
+                updateMediaSessionState();
+                updateNotification();
+                MainActivity.dispatchMediaAction("toggle_like", -1);
+            }
+
+            @Override
             public void onCustomAction(String action, Bundle extras) {
                 if (CUSTOM_ACTION_TOGGLE_LIKE.equals(action)) {
                     isLiked = !isLiked;
+                    updateMediaSessionMetadata();
                     updateMediaSessionState();
                     updateNotification();
                     MainActivity.dispatchMediaAction("toggle_like", -1);
@@ -117,6 +134,7 @@ public class MediaPlaybackService extends Service {
             }
         });
         mediaSession.setActive(true);
+        updateMediaSessionState();
     }
 
     @Override
@@ -138,12 +156,16 @@ public class MediaPlaybackService extends Service {
             if (durationMs > 0) {
                 currentDurationMs = durationMs;
             }
+            if (intent.hasExtra("isLiked")) {
+                isLiked = intent.getBooleanExtra("isLiked", false);
+            }
 
             if (artworkUrl != null && !artworkUrl.equals(currentArtworkUrl)) {
                 currentArtworkUrl = artworkUrl;
                 loadArtworkAsync(artworkUrl);
             }
             updateMediaSessionMetadata();
+            updateMediaSessionState();
             updateNotification();
         } else if (ACTION_UPDATE_STATE.equals(action)) {
             isPlaying = intent.getBooleanExtra("isPlaying", false);
@@ -160,10 +182,12 @@ public class MediaPlaybackService extends Service {
             updateNotification();
         } else if (ACTION_UPDATE_LIKED.equals(action)) {
             isLiked = intent.getBooleanExtra("isLiked", false);
+            updateMediaSessionMetadata();
             updateMediaSessionState();
             updateNotification();
         } else if (ACTION_TOGGLE_LIKE.equals(action)) {
             isLiked = !isLiked;
+            updateMediaSessionMetadata();
             updateMediaSessionState();
             updateNotification();
             MainActivity.dispatchMediaAction("toggle_like", -1);
@@ -235,7 +259,8 @@ public class MediaPlaybackService extends Service {
         MediaMetadata.Builder builder = new MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, currentTitle)
             .putString(MediaMetadata.METADATA_KEY_ARTIST, currentArtist)
-            .putString(MediaMetadata.METADATA_KEY_ALBUM, currentAlbum);
+            .putString(MediaMetadata.METADATA_KEY_ALBUM, currentAlbum)
+            .putRating(MediaMetadata.METADATA_KEY_USER_RATING, Rating.newHeartRating(isLiked));
         if (currentDurationMs > 0) {
             builder.putLong(MediaMetadata.METADATA_KEY_DURATION, currentDurationMs);
         }
@@ -255,16 +280,19 @@ public class MediaPlaybackService extends Service {
             PlaybackState.ACTION_SKIP_TO_NEXT |
             PlaybackState.ACTION_SKIP_TO_PREVIOUS |
             PlaybackState.ACTION_SEEK_TO |
+            PlaybackState.ACTION_SET_RATING |
             PlaybackState.ACTION_STOP;
         int state = isPlaying ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED;
         float speed = isPlaying ? 1.0f : 0.0f;
         int heartIcon = isLiked ? R.drawable.ic_heart_filled : R.drawable.ic_heart_outline;
         String heartLabel = isLiked ? "Unlike" : "Like";
+        Bundle customExtras = new Bundle();
+        customExtras.putBoolean("isLiked", isLiked);
         PlaybackState.CustomAction likeAction = new PlaybackState.CustomAction.Builder(
             CUSTOM_ACTION_TOGGLE_LIKE,
             heartLabel,
             heartIcon
-        ).build();
+        ).setExtras(customExtras).build();
         PlaybackState playbackState = new PlaybackState.Builder()
             .setActions(actions)
             .addCustomAction(likeAction)
@@ -285,17 +313,21 @@ public class MediaPlaybackService extends Service {
         PendingIntent nextIntent = buildServiceIntent(ACTION_NEXT, 3, pendingFlags);
 
         Notification.Action likeNotifAction = new Notification.Action.Builder(
-            isLiked ? R.drawable.ic_heart_filled : R.drawable.ic_heart_outline,
+            Icon.createWithResource(this, isLiked ? R.drawable.ic_heart_filled : R.drawable.ic_heart_outline),
             isLiked ? "Unlike" : "Like",
             likeIntent).build();
         Notification.Action prevAction = new Notification.Action.Builder(
-            android.R.drawable.ic_media_previous, "Previous", prevIntent).build();
+            Icon.createWithResource(this, android.R.drawable.ic_media_previous),
+            "Previous",
+            prevIntent).build();
         Notification.Action playPauseAction = new Notification.Action.Builder(
-            isPlaying ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play,
+            Icon.createWithResource(this, isPlaying ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play),
             isPlaying ? "Pause" : "Play",
             playPauseIntent).build();
         Notification.Action nextAction = new Notification.Action.Builder(
-            android.R.drawable.ic_media_next, "Next", nextIntent).build();
+            Icon.createWithResource(this, android.R.drawable.ic_media_next),
+            "Next",
+            nextIntent).build();
 
         Notification.Builder builder = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             ? new Notification.Builder(this, CHANNEL_ID)
@@ -310,13 +342,13 @@ public class MediaPlaybackService extends Service {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(isPlaying)
             .setOnlyAlertOnce(true)
-            .addAction(likeNotifAction)
             .addAction(prevAction)
             .addAction(playPauseAction)
             .addAction(nextAction)
+            .addAction(likeNotifAction)
             .setStyle(new Notification.MediaStyle()
                 .setMediaSession(mediaSession.getSessionToken())
-                .setShowActionsInCompactView(1, 2, 3));
+                .setShowActionsInCompactView(0, 1, 2));
 
         if (currentArtwork != null) {
             builder.setLargeIcon(currentArtwork);

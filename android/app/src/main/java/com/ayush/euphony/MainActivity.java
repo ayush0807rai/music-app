@@ -196,7 +196,7 @@ public class MainActivity extends BridgeActivity {
 
     public class NativeMediaBridge {
         @JavascriptInterface
-        public void updateMetadata(String title, String artist, String album, String artworkUrl, double durationSec) {
+        public void updateMetadata(String title, String artist, String album, String artworkUrl, double durationSec, boolean isLiked) {
             try {
                 Intent intent = new Intent(MainActivity.this, MediaPlaybackService.class);
                 intent.setAction(MediaPlaybackService.ACTION_UPDATE_METADATA);
@@ -205,6 +205,7 @@ public class MainActivity extends BridgeActivity {
                 intent.putExtra("album", album != null ? album : "Euphony");
                 intent.putExtra("artworkUrl", artworkUrl != null ? artworkUrl : "");
                 intent.putExtra("durationMs", durationSec > 0 ? (long) (durationSec * 1000.0) : 0L);
+                intent.putExtra("isLiked", isLiked);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     startForegroundService(intent);
                 } else {

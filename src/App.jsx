@@ -2751,12 +2751,14 @@ export default function App() {
     if (Capacitor.isNativePlatform() && currentTrack && window.EuphonyNativeMedia) {
       try {
         const trackDur = Number(currentTrack.duration || duration || audioRef.current?.duration || 0);
+        const isLikedNow = Boolean(currentTrack?.id && userPlaylists?.find(p => p.name === "Liked Songs")?.playlist_songs?.some(ps => ps.song_id === currentTrack.id));
         window.EuphonyNativeMedia.updateMetadata(
           currentTrack.title || 'Unknown Title',
           currentTrack.artist || 'Unknown Artist',
           currentTrack.album || 'Euphony',
           currentTrack.poster_url || '',
-          isFinite(trackDur) ? trackDur : 0
+          isFinite(trackDur) ? trackDur : 0,
+          isLikedNow
         );
         const curPos = isMixerActiveRef.current
           ? (lastStemTimeRef.current || audioRef.current?.currentTime || 0)
