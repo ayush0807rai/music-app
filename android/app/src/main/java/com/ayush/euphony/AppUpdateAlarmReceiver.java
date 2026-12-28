@@ -6,13 +6,14 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Self-rescheduling background update check (~2.5 minutes interval while active/awake)
- * so update notifications arrive in the mobile notification drawer without opening the app.
+ * Self-rescheduling background update check (~2.5 minutes interval, using ELAPSED_REALTIME_WAKEUP)
+ * so update notifications arrive in the notification drawer and lock screen even when the screen is off.
  */
 public class AppUpdateAlarmReceiver extends BroadcastReceiver {
     private static final int ALARM_REQUEST_CODE = 3002;
@@ -35,9 +36,9 @@ public class AppUpdateAlarmReceiver extends BroadcastReceiver {
 
             long triggerAt = SystemClock.elapsedRealtime() + delayMs;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME, triggerAt, pi);
+                am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi);
             } else {
-                am.set(AlarmManager.ELAPSED_REALTIME, triggerAt, pi);
+                am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi);
             }
         } catch (Exception ignored) {}
     }
@@ -48,9 +49,20 @@ public class AppUpdateAlarmReceiver extends BroadcastReceiver {
         final PendingResult pendingResult = goAsync();
         final Context appCtx = context.getApplicationContext();
 
-        // Schedule the next ~2.5-min check right away
+        PowerManager.WakeLock wakeLock = null;
+        try {
+            PowerManager pm = (PowerManager) appCtx.getSystemService(Context.POWER_SERVICE);
+            if (pm != null) {
+                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Euphony::UpdateCheckWakeLock");
+                wakeLock.setReferenceCounted(false);
+                wakeLock.acquire(15_000L);
+            }
+        } catch (Exception ignored) {}
+
+        // Schedule the next ~2.5-min wakeup check right away
         scheduleNext(appCtx, CHECK_INTERVAL_MS);
 
+        final PowerManager.WakeLock wlRef = wakeLock;
         EXECUTOR.execute(() -> {
             try {
                 AppUpdateManager.UpdateInfo info = AppUpdateManager.checkForUpdateBlocking(appCtx);
@@ -58,6 +70,11 @@ public class AppUpdateAlarmReceiver extends BroadcastReceiver {
                     AppUpdateManager.showUpdateNotification(appCtx, info, true);
                 }
             } finally {
+                try {
+                    if (wlRef != null && wlRef.isHeld()) {
+                        wlRef.release();
+                    }
+                } catch (Exception ignored) {}
                 try {
                     pendingResult.finish();
                 } catch (Exception ignored) {}
