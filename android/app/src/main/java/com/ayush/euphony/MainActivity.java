@@ -175,6 +175,11 @@ public class MainActivity extends BridgeActivity {
         } catch (Exception ignored) {}
 
         handleOAuthIntent(getIntent());
+
+        AppUpdateManager.cleanupStaleUpdates(this, false);
+        AppUpdateCheckService.schedulePeriodic(this);
+        boolean triggerUpdate = getIntent() != null && getIntent().getBooleanExtra(AppUpdateManager.EXTRA_TRIGGER_UPDATE, false);
+        AppUpdateManager.checkAndPromptInApp(this, triggerUpdate);
     }
 
     @Override
@@ -182,12 +187,16 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         handleOAuthIntent(intent);
+        if (intent != null && intent.getBooleanExtra(AppUpdateManager.EXTRA_TRIGGER_UPDATE, false)) {
+            AppUpdateManager.checkAndPromptInApp(this, true);
+        }
     }
 
     @Override
     public void onResume() {
         super.onResume();
         instanceRef = new WeakReference<>(this);
+        AppUpdateManager.onActivityResumed(this);
         try { ViewCompat.requestApplyInsets(getWindow().getDecorView()); } catch (Exception ignored) {}
         injectSafeAreaInsets();
         if (pendingOAuthUrl != null) {

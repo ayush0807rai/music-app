@@ -1,0 +1,673 @@
+package com.ayush.euphony;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
+import java.io.BufferedInputStream;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.json.JSONObject;
+
+public final class AppUpdateManager {
+    public static final String VERSION_JSON_URL = "https://euphony-portal.vercel.app/version.json";
+    public static final String EXTRA_TRIGGER_UPDATE = "com.ayush.euphony.EXTRA_TRIGGER_UPDATE";
+    public static final String UPDATE_CHANNEL_ID = "euphony_app_updates";
+    public static final int UPDATE_NOTIFICATION_ID = 2002;
+
+    private static final String PREFS_NAME = "euphony_updater_prefs";
+    private static final String KEY_LAST_NOTIFIED_CODE = "last_notified_version_code";
+    private static final String KEY_DOWNLOADED_CODE = "downloaded_version_code";
+    private static final String UPDATES_DIR_NAME = "updates";
+    private static final String UPDATE_APK_NAME = "euphony-update.apk";
+
+    private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
+
+    private static boolean checkedThisLaunch = false;
+    private static boolean isUiFlowActive = false;
+    private static UpdateInfo pendingInstallAfterPermission = null;
+
+    public static final class UpdateInfo {
+        public final long versionCode;
+        public final String versionName;
+        public final String apkUrl;
+        public final String notes;
+        public final boolean mandatory;
+
+        public UpdateInfo(long versionCode, String versionName, String apkUrl, String notes, boolean mandatory) {
+            this.versionCode = versionCode;
+            this.versionName = versionName;
+            this.apkUrl = apkUrl;
+            this.notes = notes;
+            this.mandatory = mandatory;
+        }
+    }
+
+    private AppUpdateManager() {}
+
+    public static long getInstalledVersionCode(Context context) {
+        try {
+            PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                return info.getLongVersionCode();
+            }
+            return info.versionCode;
+        } catch (Exception e) {
+            return 0L;
+        }
+    }
+
+    public static void cancelUpdateNotification(Context context) {
+        try {
+            NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                nm.cancel(UPDATE_NOTIFICATION_ID);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    /**
+     * Removes cached installer APKs so old downloaded installers never accumulate storage.
+     * When forceAll is true (e.g., immediately on MY_PACKAGE_REPLACED), deletes everything.
+     */
+    public static void cleanupStaleUpdates(Context context, boolean forceAll) {
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            long installedCode = getInstalledVersionCode(context);
+            long downloadedCode = prefs.getLong(KEY_DOWNLOADED_CODE, 0L);
+
+            boolean alreadyInstalled = downloadedCode > 0L && installedCode >= downloadedCode;
+            File updatesDir = new File(context.getCacheDir(), UPDATES_DIR_NAME);
+            if (updatesDir.exists() && updatesDir.isDirectory()) {
+                File[] files = updatesDir.listFiles();
+                if (files != null) {
+                    long now = System.currentTimeMillis();
+                    for (File file : files) {
+                        boolean staleAge = (now - file.lastModified()) > (2L * 24L * 60L * 60L * 1000L);
+                        if (forceAll || alreadyInstalled || staleAge || file.getName().endsWith(".part")) {
+                            file.delete();
+                        }
+                    }
+                }
+            }
+
+            if (forceAll || alreadyInstalled) {
+                prefs.edit().remove(KEY_DOWNLOADED_CODE).apply();
+                cancelUpdateNotification(context);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    public static UpdateInfo checkForUpdateBlocking(Context context) {
+        HttpURLConnection conn = null;
+        try {
+            String urlWithBust = VERSION_JSON_URL + "?t=" + System.currentTimeMillis();
+            conn = (HttpURLConnection) new URL(urlWithBust).openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(8000);
+            conn.setUseCaches(false);
+            conn.setRequestProperty("Cache-Control", "no-cache");
+
+            if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) {
+                return null;
+            }
+
+            StringBuilder sb = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8)
+            )) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    sb.append(line);
+                }
+            }
+
+            JSONObject json = new JSONObject(sb.toString());
+            long remoteCode = json.optLong("versionCode", 0L);
+            String versionName = json.optString("versionName", "").trim();
+            String apkUrl = json.optString("apkUrl", "").trim();
+            String notes = json.optString("notes", "").trim();
+            boolean mandatory = json.optBoolean("mandatory", false);
+
+            long currentCode = getInstalledVersionCode(context);
+            if (remoteCode > currentCode && !apkUrl.isEmpty()) {
+                return new UpdateInfo(
+                    remoteCode,
+                    versionName.isEmpty() ? String.valueOf(remoteCode) : versionName,
+                    apkUrl,
+                    notes,
+                    mandatory
+                );
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+        return null;
+    }
+
+    public static void showUpdateNotification(Context context, UpdateInfo info, boolean onlyIfNew) {
+        if (info == null) return;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                    return;
+                }
+            }
+
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            long lastNotified = prefs.getLong(KEY_LAST_NOTIFIED_CODE, 0L);
+            if (onlyIfNew && lastNotified >= info.versionCode) {
+                return;
+            }
+
+            NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationChannel channel = new NotificationChannel(
+                    UPDATE_CHANNEL_ID,
+                    "App Updates",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                );
+                channel.setDescription("Alerts when a new Euphony app version is ready to install");
+                nm.createNotificationChannel(channel);
+            }
+
+            Intent tapIntent = new Intent(context, MainActivity.class);
+            tapIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+            tapIntent.putExtra(EXTRA_TRIGGER_UPDATE, true);
+
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT
+                | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+            PendingIntent pendingIntent = PendingIntent.getActivity(context, 42, tapIntent, flags);
+
+            String title = "Euphony v" + info.versionName + " Update Available";
+            String summary = "Tap to update in place — keeps your account & playlists saved.";
+            String expanded = (info.notes != null && !info.notes.isEmpty())
+                ? info.notes + "\n\nInstalls directly over your current app without logging you out."
+                : summary;
+
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(context, UPDATE_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_music_note_notif)
+                .setColor(Color.parseColor("#2563EB"))
+                .setContentTitle(title)
+                .setContentText(summary)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(expanded))
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setContentIntent(pendingIntent)
+                .addAction(R.drawable.ic_music_note_notif, "Update Now", pendingIntent)
+                .setAutoCancel(true);
+
+            nm.notify(UPDATE_NOTIFICATION_ID, builder.build());
+            prefs.edit().putLong(KEY_LAST_NOTIFIED_CODE, info.versionCode).apply();
+        } catch (Exception ignored) {}
+    }
+
+    public static void checkAndPromptInApp(final MainActivity activity, final boolean forcePromptOrDownload) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        if (!forcePromptOrDownload && checkedThisLaunch) return;
+        if (isUiFlowActive) return;
+        checkedThisLaunch = true;
+
+        final Context appCtx = activity.getApplicationContext();
+        EXECUTOR.execute(() -> {
+            final UpdateInfo info = checkForUpdateBlocking(appCtx);
+            if (info == null) return;
+
+            showUpdateNotification(appCtx, info, !forcePromptOrDownload);
+
+            MAIN_HANDLER.post(() -> {
+                if (activity.isFinishing() || activity.isDestroyed() || isUiFlowActive) return;
+                if (forcePromptOrDownload) {
+                    startDownloadAndInstall(activity, info);
+                } else {
+                    showUpdateDialog(activity, info);
+                }
+            });
+        });
+    }
+
+    public static void onActivityResumed(final MainActivity activity) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        if (pendingInstallAfterPermission != null) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || activity.getPackageManager().canRequestPackageInstalls()) {
+                final UpdateInfo info = pendingInstallAfterPermission;
+                pendingInstallAfterPermission = null;
+                MAIN_HANDLER.postDelayed(() -> startDownloadAndInstall(activity, info), 250);
+            }
+        }
+    }
+
+    private static int dp(Context ctx, int dp) {
+        return Math.round(TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP, dp, ctx.getResources().getDisplayMetrics()
+        ));
+    }
+
+    private static GradientDrawable roundedBox(int fillColor, int strokeColor, int radiusPx) {
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColor(fillColor);
+        gd.setCornerRadius(radiusPx);
+        if (strokeColor != 0) {
+            gd.setStroke(2, strokeColor);
+        }
+        return gd;
+    }
+
+    private static void showUpdateDialog(final Activity activity, final UpdateInfo info) {
+        if (isUiFlowActive || activity.isFinishing() || activity.isDestroyed()) return;
+        isUiFlowActive = true;
+
+        LinearLayout container = new LinearLayout(activity);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(dp(activity, 24), dp(activity, 24), dp(activity, 24), dp(activity, 20));
+        container.setBackground(roundedBox(Color.parseColor("#0F172A"), Color.parseColor("#334155"), dp(activity, 22)));
+
+        TextView badge = new TextView(activity);
+        badge.setText("NEW VERSION AVAILABLE");
+        badge.setTextColor(Color.parseColor("#38BDF8"));
+        badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        badge.setTypeface(null, Typeface.BOLD);
+        badge.setLetterSpacing(0.08f);
+        container.addView(badge);
+
+        TextView title = new TextView(activity);
+        title.setText("Euphony v" + info.versionName + " is ready");
+        title.setTextColor(Color.parseColor("#F8FAFC"));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        title.setTypeface(null, Typeface.BOLD);
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        titleLp.topMargin = dp(activity, 6);
+        container.addView(title, titleLp);
+
+        TextView body = new TextView(activity);
+        String releaseText = (info.notes != null && !info.notes.isEmpty())
+            ? info.notes + "\n\n"
+            : "";
+        body.setText(releaseText + "Updates directly over your current app — you stay logged in, your playlists stay saved, and old installer files are cleaned automatically.");
+        body.setTextColor(Color.parseColor("#CBD5E1"));
+        body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        body.setLineSpacing(dp(activity, 3), 1f);
+        LinearLayout.LayoutParams bodyLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        bodyLp.topMargin = dp(activity, 10);
+        container.addView(body, bodyLp);
+
+        LinearLayout actions = new LinearLayout(activity);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.END);
+        LinearLayout.LayoutParams actionsLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        actionsLp.topMargin = dp(activity, 22);
+        container.addView(actions, actionsLp);
+
+        Button laterBtn = new Button(activity);
+        laterBtn.setText("Later");
+        laterBtn.setAllCaps(false);
+        laterBtn.setTextColor(Color.parseColor("#94A3B8"));
+        laterBtn.setBackground(roundedBox(Color.parseColor("#1E293B"), 0, dp(activity, 12)));
+        laterBtn.setPadding(dp(activity, 18), dp(activity, 10), dp(activity, 18), dp(activity, 10));
+
+        Button updateBtn = new Button(activity);
+        updateBtn.setText("Update Now");
+        updateBtn.setAllCaps(false);
+        updateBtn.setTypeface(null, Typeface.BOLD);
+        updateBtn.setTextColor(Color.WHITE);
+        updateBtn.setBackground(roundedBox(Color.parseColor("#2563EB"), 0, dp(activity, 12)));
+        updateBtn.setPadding(dp(activity, 20), dp(activity, 10), dp(activity, 20), dp(activity, 10));
+
+        LinearLayout.LayoutParams laterLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        laterLp.rightMargin = dp(activity, 10);
+        if (!info.mandatory) {
+            actions.addView(laterBtn, laterLp);
+        }
+        actions.addView(updateBtn);
+
+        final AlertDialog dialog = new AlertDialog.Builder(activity)
+            .setView(container)
+            .setCancelable(!info.mandatory)
+            .create();
+
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        }
+
+        laterBtn.setOnClickListener(v -> {
+            isUiFlowActive = false;
+            dialog.dismiss();
+        });
+
+        updateBtn.setOnClickListener(v -> {
+            dialog.dismiss();
+            isUiFlowActive = false;
+            startDownloadAndInstall(activity, info);
+        });
+
+        dialog.setOnCancelListener(d -> isUiFlowActive = false);
+        dialog.show();
+    }
+
+    private static void startDownloadAndInstall(final Activity activity, final UpdateInfo info) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed() || isUiFlowActive) return;
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !activity.getPackageManager().canRequestPackageInstalls()) {
+            isUiFlowActive = true;
+            pendingInstallAfterPermission = info;
+
+            LinearLayout container = new LinearLayout(activity);
+            container.setOrientation(LinearLayout.VERTICAL);
+            container.setPadding(dp(activity, 24), dp(activity, 24), dp(activity, 24), dp(activity, 20));
+            container.setBackground(roundedBox(Color.parseColor("#0F172A"), Color.parseColor("#334155"), dp(activity, 22)));
+
+            TextView title = new TextView(activity);
+            title.setText("One-time Install Permission");
+            title.setTextColor(Color.parseColor("#F8FAFC"));
+            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+            title.setTypeface(null, Typeface.BOLD);
+            container.addView(title);
+
+            TextView msg = new TextView(activity);
+            msg.setText("To install future Euphony updates directly inside the app, allow \"Install unknown apps\" for Euphony on the next screen, then press Back.");
+            msg.setTextColor(Color.parseColor("#CBD5E1"));
+            msg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+            LinearLayout.LayoutParams msgLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            msgLp.topMargin = dp(activity, 10);
+            container.addView(msg, msgLp);
+
+            LinearLayout row = new LinearLayout(activity);
+            row.setGravity(Gravity.END);
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            rowLp.topMargin = dp(activity, 20);
+            container.addView(row, rowLp);
+
+            Button cancel = new Button(activity);
+            cancel.setText("Cancel");
+            cancel.setAllCaps(false);
+            cancel.setTextColor(Color.parseColor("#94A3B8"));
+            cancel.setBackground(roundedBox(Color.parseColor("#1E293B"), 0, dp(activity, 12)));
+            LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            cLp.rightMargin = dp(activity, 10);
+            row.addView(cancel, cLp);
+
+            Button allow = new Button(activity);
+            allow.setText("Open Settings");
+            allow.setAllCaps(false);
+            allow.setTypeface(null, Typeface.BOLD);
+            allow.setTextColor(Color.WHITE);
+            allow.setBackground(roundedBox(Color.parseColor("#2563EB"), 0, dp(activity, 12)));
+            allow.setPadding(dp(activity, 18), dp(activity, 10), dp(activity, 18), dp(activity, 10));
+            row.addView(allow);
+
+            final AlertDialog permDialog = new AlertDialog.Builder(activity)
+                .setView(container)
+                .setCancelable(true)
+                .create();
+            if (permDialog.getWindow() != null) {
+                permDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            }
+
+            cancel.setOnClickListener(v -> {
+                pendingInstallAfterPermission = null;
+                isUiFlowActive = false;
+                permDialog.dismiss();
+            });
+            allow.setOnClickListener(v -> {
+                isUiFlowActive = false;
+                permDialog.dismiss();
+                try {
+                    Intent settingsIntent = new Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + activity.getPackageName())
+                    );
+                    activity.startActivity(settingsIntent);
+                } catch (Exception ignored) {}
+            });
+            permDialog.setOnCancelListener(d -> {
+                pendingInstallAfterPermission = null;
+                isUiFlowActive = false;
+            });
+            permDialog.show();
+            return;
+        }
+
+        isUiFlowActive = true;
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(activity, 24), dp(activity, 24), dp(activity, 24), dp(activity, 20));
+        box.setBackground(roundedBox(Color.parseColor("#0F172A"), Color.parseColor("#334155"), dp(activity, 22)));
+
+        TextView title = new TextView(activity);
+        title.setText("Downloading Euphony v" + info.versionName);
+        title.setTextColor(Color.parseColor("#F8FAFC"));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        title.setTypeface(null, Typeface.BOLD);
+        box.addView(title);
+
+        final TextView statusText = new TextView(activity);
+        statusText.setText("Connecting to euphony-portal...");
+        statusText.setTextColor(Color.parseColor("#94A3B8"));
+        statusText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        sLp.topMargin = dp(activity, 8);
+        box.addView(statusText, sLp);
+
+        final ProgressBar progressBar = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
+        progressBar.setMax(100);
+        progressBar.setIndeterminate(true);
+        LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        pLp.topMargin = dp(activity, 14);
+        box.addView(progressBar, pLp);
+
+        LinearLayout cancelRow = new LinearLayout(activity);
+        cancelRow.setGravity(Gravity.END);
+        LinearLayout.LayoutParams crLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        crLp.topMargin = dp(activity, 18);
+        box.addView(cancelRow, crLp);
+
+        Button cancelBtn = new Button(activity);
+        cancelBtn.setText("Cancel");
+        cancelBtn.setAllCaps(false);
+        cancelBtn.setTextColor(Color.parseColor("#94A3B8"));
+        cancelBtn.setBackground(roundedBox(Color.parseColor("#1E293B"), 0, dp(activity, 12)));
+        cancelRow.addView(cancelBtn);
+
+        final AlertDialog progressDialog = new AlertDialog.Builder(activity)
+            .setView(box)
+            .setCancelable(false)
+            .create();
+        if (progressDialog.getWindow() != null) {
+            progressDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        }
+
+        cancelBtn.setOnClickListener(v -> {
+            cancelled.set(true);
+            isUiFlowActive = false;
+            progressDialog.dismiss();
+        });
+
+        progressDialog.show();
+
+        final Context appCtx = activity.getApplicationContext();
+        EXECUTOR.execute(() -> {
+            File updatesDir = new File(appCtx.getCacheDir(), UPDATES_DIR_NAME);
+            if (!updatesDir.exists()) updatesDir.mkdirs();
+
+            // Clean any older cached installers before writing the new one
+            cleanupStaleUpdates(appCtx, true);
+            if (!updatesDir.exists()) updatesDir.mkdirs();
+
+            File partFile = new File(updatesDir, UPDATE_APK_NAME + ".part");
+            File finalFile = new File(updatesDir, UPDATE_APK_NAME);
+
+            HttpURLConnection conn = null;
+            try {
+                conn = (HttpURLConnection) new URL(info.apkUrl).openConnection();
+                conn.setInstanceFollowRedirects(true);
+                conn.setConnectTimeout(12000);
+                conn.setReadTimeout(20000);
+                conn.connect();
+
+                if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) {
+                    throw new RuntimeException("HTTP " + conn.getResponseCode());
+                }
+
+                final long totalBytes = conn.getContentLengthLong();
+                long downloaded = 0L;
+                byte[] buffer = new byte[16384];
+
+                try (InputStream in = new BufferedInputStream(conn.getInputStream());
+                     FileOutputStream out = new FileOutputStream(partFile)) {
+                    int read;
+                    long lastUiUpdate = 0L;
+                    while ((read = in.read(buffer)) != -1) {
+                        if (cancelled.get()) {
+                            partFile.delete();
+                            return;
+                        }
+                        out.write(buffer, 0, read);
+                        downloaded += read;
+
+                        long now = System.currentTimeMillis();
+                        if (now - lastUiUpdate >= 100L) {
+                            lastUiUpdate = now;
+                            final long dCopy = downloaded;
+                            MAIN_HANDLER.post(() -> {
+                                if (cancelled.get() || activity.isFinishing()) return;
+                                if (totalBytes > 0) {
+                                    int pct = (int) Math.min(100L, (dCopy * 100L) / totalBytes);
+                                    progressBar.setIndeterminate(false);
+                                    progressBar.setProgress(pct);
+                                    statusText.setText(String.format(
+                                        Locale.US,
+                                        "%.1f / %.1f MB (%d%%)",
+                                        dCopy / 1048576.0,
+                                        totalBytes / 1048576.0,
+                                        pct
+                                    ));
+                                } else {
+                                    statusText.setText(String.format(
+                                        Locale.US,
+                                        "Downloaded %.1f MB...",
+                                        dCopy / 1048576.0
+                                    ));
+                                }
+                            });
+                        }
+                    }
+                    out.flush();
+                }
+
+                if (cancelled.get()) {
+                    partFile.delete();
+                    return;
+                }
+
+                if (finalFile.exists()) finalFile.delete();
+                if (!partFile.renameTo(finalFile) || finalFile.length() < 100_000L) {
+                    throw new RuntimeException("Incomplete APK download");
+                }
+
+                appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putLong(KEY_DOWNLOADED_CODE, info.versionCode)
+                    .apply();
+
+                MAIN_HANDLER.post(() -> {
+                    isUiFlowActive = false;
+                    if (progressDialog.isShowing()) progressDialog.dismiss();
+                    if (activity.isFinishing() || activity.isDestroyed()) return;
+
+                    try {
+                        Uri apkUri = FileProvider.getUriForFile(
+                            activity,
+                            activity.getPackageName() + ".fileprovider",
+                            finalFile
+                        );
+                        Intent installIntent = new Intent(Intent.ACTION_VIEW);
+                        installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+                        installIntent.addFlags(
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK
+                        );
+                        activity.startActivity(installIntent);
+                    } catch (Exception e) {
+                        // Fallback: open portal download link in browser
+                        try {
+                            activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(info.apkUrl)));
+                        } catch (Exception ignored) {}
+                    }
+                });
+            } catch (final Exception err) {
+                partFile.delete();
+                MAIN_HANDLER.post(() -> {
+                    isUiFlowActive = false;
+                    if (!cancelled.get()) {
+                        statusText.setText("Download failed. Try again from euphony-portal.vercel.app.");
+                        progressBar.setIndeterminate(false);
+                        cancelBtn.setText("Close");
+                    }
+                });
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        });
+    }
+}
