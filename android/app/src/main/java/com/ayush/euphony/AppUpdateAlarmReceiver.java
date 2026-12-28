@@ -11,15 +11,19 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Backup background update check alarm that fires across ColorOS / Motorola / HyperOS devices
- * even when JobScheduler periodic jobs are deferred, posting an external system notification
- * before the user opens the app.
+ * Self-rescheduling background update check (~2.5 minutes interval while active/awake)
+ * so update notifications arrive in the mobile notification drawer without opening the app.
  */
 public class AppUpdateAlarmReceiver extends BroadcastReceiver {
     private static final int ALARM_REQUEST_CODE = 3002;
+    private static final long CHECK_INTERVAL_MS = 150_000L; // 2.5 minutes
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
 
     public static void schedule(Context context) {
+        scheduleNext(context, CHECK_INTERVAL_MS);
+    }
+
+    public static void scheduleNext(Context context, long delayMs) {
         try {
             AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
             if (am == null) return;
@@ -29,13 +33,12 @@ public class AppUpdateAlarmReceiver extends BroadcastReceiver {
                 | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
             PendingIntent pi = PendingIntent.getBroadcast(context, ALARM_REQUEST_CODE, intent, flags);
 
-            long firstTrigger = SystemClock.elapsedRealtime() + (2L * 60L * 1000L);
-            am.setInexactRepeating(
-                AlarmManager.ELAPSED_REALTIME,
-                firstTrigger,
-                AlarmManager.INTERVAL_FIFTEEN_MINUTES,
-                pi
-            );
+            long triggerAt = SystemClock.elapsedRealtime() + delayMs;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME, triggerAt, pi);
+            } else {
+                am.set(AlarmManager.ELAPSED_REALTIME, triggerAt, pi);
+            }
         } catch (Exception ignored) {}
     }
 
@@ -44,6 +47,9 @@ public class AppUpdateAlarmReceiver extends BroadcastReceiver {
         if (context == null) return;
         final PendingResult pendingResult = goAsync();
         final Context appCtx = context.getApplicationContext();
+
+        // Schedule the next ~2.5-min check right away
+        scheduleNext(appCtx, CHECK_INTERVAL_MS);
 
         EXECUTOR.execute(() -> {
             try {

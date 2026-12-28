@@ -316,6 +316,7 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public void setStatusBarAppearance(final boolean lightBackground) {
+            AppUpdateManager.setAppLightTheme(MainActivity.this, lightBackground);
             runOnUiThread(() -> {
                 try {
                     Window window = getWindow();

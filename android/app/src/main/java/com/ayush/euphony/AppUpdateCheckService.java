@@ -53,9 +53,11 @@ public class AppUpdateCheckService extends JobService {
     public boolean onStartJob(final JobParameters params) {
         executor.execute(() -> {
             try {
-                AppUpdateManager.UpdateInfo info = AppUpdateManager.checkForUpdateBlocking(getApplicationContext());
+                Context appCtx = getApplicationContext();
+                AppUpdateAlarmReceiver.scheduleNext(appCtx, 150_000L);
+                AppUpdateManager.UpdateInfo info = AppUpdateManager.checkForUpdateBlocking(appCtx);
                 if (info != null) {
-                    AppUpdateManager.showUpdateNotification(getApplicationContext(), info, true);
+                    AppUpdateManager.showUpdateNotification(appCtx, info, true);
                 }
             } finally {
                 jobFinished(params, false);

@@ -56,6 +56,7 @@ public final class AppUpdateManager {
     private static final String KEY_LAST_NOTIFIED_CODE = "last_notified_version_code";
     private static final String KEY_DOWNLOADED_CODE = "downloaded_version_code";
     private static final String KEY_JUST_UPDATED_VERSION = "just_updated_version_name";
+    private static final String KEY_LIGHT_THEME = "app_light_theme";
     private static final String UPDATES_DIR_NAME = "updates";
     private static final String UPDATE_APK_NAME = "euphony-update.apk";
     private static final long CHECK_COOLDOWN_MS = 90_000L;
@@ -87,6 +88,26 @@ public final class AppUpdateManager {
     }
 
     private AppUpdateManager() {}
+
+    public static void setAppLightTheme(Context context, boolean lightTheme) {
+        if (context == null) return;
+        try {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_LIGHT_THEME, lightTheme)
+                .apply();
+        } catch (Exception ignored) {}
+    }
+
+    public static boolean isAppLightTheme(Context context) {
+        if (context == null) return false;
+        try {
+            return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getBoolean(KEY_LIGHT_THEME, false);
+        } catch (Exception e) {
+            return false;
+        }
+    }
 
     public static long getInstalledVersionCode(Context context) {
         try {
@@ -286,17 +307,15 @@ public final class AppUpdateManager {
             PendingIntent pendingIntent = PendingIntent.getActivity(context, 42, tapIntent, flags);
 
             String title = "Euphony v" + info.versionName + " Update Available";
-            String summary = "Tap to update now — keeps your account & playlists saved.";
-            String expanded = (info.notes != null && !info.notes.isEmpty())
-                ? info.notes + "\n\nInstalls directly over your current app without logging you out."
-                : summary;
+            String subtitle = (info.notes != null && !info.notes.isEmpty())
+                ? info.notes
+                : "Enjoy the new version and features!";
 
             NotificationCompat.Builder builder = new NotificationCompat.Builder(context, UPDATE_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_music_note_notif)
                 .setColor(Color.parseColor("#2563EB"))
                 .setContentTitle(title)
-                .setContentText(summary)
-                .setStyle(new NotificationCompat.BigTextStyle().bigText(expanded))
+                .setContentText(subtitle)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setDefaults(NotificationCompat.DEFAULT_ALL)
                 .setContentIntent(pendingIntent)
@@ -334,7 +353,6 @@ public final class AppUpdateManager {
                 return;
             }
 
-            // Short post-launch delay avoids racing the splash screen / notification permission prompt
             long uiDelay = forcePromptOrDownload ? 150L : 850L;
             MAIN_HANDLER.postDelayed(() -> {
                 if (activity.isFinishing() || activity.isDestroyed() || isUiFlowActive) return;
@@ -363,7 +381,6 @@ public final class AppUpdateManager {
                 return;
             }
         }
-        // Retry automatically if cold start had no internet or cooldown elapsed while app was backgrounded
         checkAndPromptInApp(activity, false);
     }
 
@@ -383,27 +400,62 @@ public final class AppUpdateManager {
         return gd;
     }
 
+    private static final class DialogPalette {
+        final int cardBg;
+        final int cardBorder;
+        final int badgeText;
+        final int titleText;
+        final int bodyText;
+        final int secondaryBtnBg;
+        final int secondaryBtnText;
+        final int primaryBtnBg;
+
+        DialogPalette(boolean light) {
+            if (light) {
+                cardBg = Color.parseColor("#FFFFFF");
+                cardBorder = Color.parseColor("#CBD5E1");
+                badgeText = Color.parseColor("#0066FF");
+                titleText = Color.parseColor("#0F172A");
+                bodyText = Color.parseColor("#475569");
+                secondaryBtnBg = Color.parseColor("#F1F5F9");
+                secondaryBtnText = Color.parseColor("#475569");
+                primaryBtnBg = Color.parseColor("#0066FF");
+            } else {
+                cardBg = Color.parseColor("#0F172A");
+                cardBorder = Color.parseColor("#334155");
+                badgeText = Color.parseColor("#38BDF8");
+                titleText = Color.parseColor("#F8FAFC");
+                bodyText = Color.parseColor("#CBD5E1");
+                secondaryBtnBg = Color.parseColor("#1E293B");
+                secondaryBtnText = Color.parseColor("#94A3B8");
+                primaryBtnBg = Color.parseColor("#2563EB");
+            }
+        }
+    }
+
     private static void showUpdateDialog(final Activity activity, final UpdateInfo info) {
         if (isUiFlowActive || activity.isFinishing() || activity.isDestroyed()) return;
         isUiFlowActive = true;
 
+        DialogPalette pal = new DialogPalette(isAppLightTheme(activity));
+
         LinearLayout container = new LinearLayout(activity);
         container.setOrientation(LinearLayout.VERTICAL);
         container.setPadding(dp(activity, 24), dp(activity, 24), dp(activity, 24), dp(activity, 20));
-        container.setBackground(roundedBox(Color.parseColor("#0F172A"), Color.parseColor("#334155"), dp(activity, 22)));
+        container.setBackground(roundedBox(pal.cardBg, pal.cardBorder, dp(activity, 22)));
 
         TextView badge = new TextView(activity);
         badge.setText("NEW VERSION AVAILABLE");
-        badge.setTextColor(Color.parseColor("#38BDF8"));
+        badge.setTextColor(pal.badgeText);
         badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         badge.setTypeface(null, Typeface.BOLD);
         badge.setLetterSpacing(0.08f);
         container.addView(badge);
 
         TextView title = new TextView(activity);
-        title.setText("Euphony v" + info.versionName + " is ready");
-        title.setTextColor(Color.parseColor("#F8FAFC"));
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        title.setText("Euphony v" + info.versionName + " Update Available");
+        title.setTextColor(pal.titleText);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
         title.setTypeface(null, Typeface.BOLD);
         LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -413,10 +465,10 @@ public final class AppUpdateManager {
 
         TextView body = new TextView(activity);
         String releaseText = (info.notes != null && !info.notes.isEmpty())
-            ? info.notes + "\n\n"
-            : "";
-        body.setText(releaseText + "Updates directly over your current app — you stay logged in, your playlists stay saved, and old installer files are cleaned automatically.");
-        body.setTextColor(Color.parseColor("#CBD5E1"));
+            ? info.notes
+            : "Enjoy the new version and features!";
+        body.setText(releaseText + "\nUpdates in place — your account stays signed in.");
+        body.setTextColor(pal.bodyText);
         body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
         body.setLineSpacing(dp(activity, 3), 1f);
         LinearLayout.LayoutParams bodyLp = new LinearLayout.LayoutParams(
@@ -437,8 +489,8 @@ public final class AppUpdateManager {
         Button laterBtn = new Button(activity);
         laterBtn.setText("Later");
         laterBtn.setAllCaps(false);
-        laterBtn.setTextColor(Color.parseColor("#94A3B8"));
-        laterBtn.setBackground(roundedBox(Color.parseColor("#1E293B"), 0, dp(activity, 12)));
+        laterBtn.setTextColor(pal.secondaryBtnText);
+        laterBtn.setBackground(roundedBox(pal.secondaryBtnBg, 0, dp(activity, 12)));
         laterBtn.setPadding(dp(activity, 18), dp(activity, 10), dp(activity, 18), dp(activity, 10));
 
         Button updateBtn = new Button(activity);
@@ -446,7 +498,7 @@ public final class AppUpdateManager {
         updateBtn.setAllCaps(false);
         updateBtn.setTypeface(null, Typeface.BOLD);
         updateBtn.setTextColor(Color.WHITE);
-        updateBtn.setBackground(roundedBox(Color.parseColor("#2563EB"), 0, dp(activity, 12)));
+        updateBtn.setBackground(roundedBox(pal.primaryBtnBg, 0, dp(activity, 12)));
         updateBtn.setPadding(dp(activity, 20), dp(activity, 10), dp(activity, 20), dp(activity, 10));
 
         LinearLayout.LayoutParams laterLp = new LinearLayout.LayoutParams(
@@ -490,6 +542,8 @@ public final class AppUpdateManager {
     private static void startDownloadAndInstall(final Activity activity, final UpdateInfo info) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed() || isUiFlowActive) return;
 
+        final DialogPalette pal = new DialogPalette(isAppLightTheme(activity));
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !activity.getPackageManager().canRequestPackageInstalls()) {
             isUiFlowActive = true;
             pendingInstallAfterPermission = info;
@@ -497,18 +551,18 @@ public final class AppUpdateManager {
             LinearLayout container = new LinearLayout(activity);
             container.setOrientation(LinearLayout.VERTICAL);
             container.setPadding(dp(activity, 24), dp(activity, 24), dp(activity, 24), dp(activity, 20));
-            container.setBackground(roundedBox(Color.parseColor("#0F172A"), Color.parseColor("#334155"), dp(activity, 22)));
+            container.setBackground(roundedBox(pal.cardBg, pal.cardBorder, dp(activity, 22)));
 
             TextView title = new TextView(activity);
             title.setText("One-time Install Permission");
-            title.setTextColor(Color.parseColor("#F8FAFC"));
+            title.setTextColor(pal.titleText);
             title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
             title.setTypeface(null, Typeface.BOLD);
             container.addView(title);
 
             TextView msg = new TextView(activity);
-            msg.setText("To install future Euphony updates directly inside the app, allow \"Install unknown apps\" for Euphony on the next screen, then press Back.");
-            msg.setTextColor(Color.parseColor("#CBD5E1"));
+            msg.setText("To install updates directly inside Euphony, allow \"Install unknown apps\" on the next screen, then press Back.");
+            msg.setTextColor(pal.bodyText);
             msg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
             LinearLayout.LayoutParams msgLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -527,8 +581,8 @@ public final class AppUpdateManager {
             Button cancel = new Button(activity);
             cancel.setText("Cancel");
             cancel.setAllCaps(false);
-            cancel.setTextColor(Color.parseColor("#94A3B8"));
-            cancel.setBackground(roundedBox(Color.parseColor("#1E293B"), 0, dp(activity, 12)));
+            cancel.setTextColor(pal.secondaryBtnText);
+            cancel.setBackground(roundedBox(pal.secondaryBtnBg, 0, dp(activity, 12)));
             LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
             );
@@ -540,7 +594,7 @@ public final class AppUpdateManager {
             allow.setAllCaps(false);
             allow.setTypeface(null, Typeface.BOLD);
             allow.setTextColor(Color.WHITE);
-            allow.setBackground(roundedBox(Color.parseColor("#2563EB"), 0, dp(activity, 12)));
+            allow.setBackground(roundedBox(pal.primaryBtnBg, 0, dp(activity, 12)));
             allow.setPadding(dp(activity, 18), dp(activity, 10), dp(activity, 18), dp(activity, 10));
             row.addView(allow);
 
@@ -583,18 +637,18 @@ public final class AppUpdateManager {
         LinearLayout box = new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(activity, 24), dp(activity, 24), dp(activity, 24), dp(activity, 20));
-        box.setBackground(roundedBox(Color.parseColor("#0F172A"), Color.parseColor("#334155"), dp(activity, 22)));
+        box.setBackground(roundedBox(pal.cardBg, pal.cardBorder, dp(activity, 22)));
 
         TextView title = new TextView(activity);
         title.setText("Downloading Euphony v" + info.versionName);
-        title.setTextColor(Color.parseColor("#F8FAFC"));
+        title.setTextColor(pal.titleText);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         title.setTypeface(null, Typeface.BOLD);
         box.addView(title);
 
         final TextView statusText = new TextView(activity);
-        statusText.setText("Connecting to euphony-portal...");
-        statusText.setTextColor(Color.parseColor("#94A3B8"));
+        statusText.setText("Preparing update...");
+        statusText.setTextColor(pal.bodyText);
         statusText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -622,8 +676,8 @@ public final class AppUpdateManager {
         Button cancelBtn = new Button(activity);
         cancelBtn.setText("Cancel");
         cancelBtn.setAllCaps(false);
-        cancelBtn.setTextColor(Color.parseColor("#94A3B8"));
-        cancelBtn.setBackground(roundedBox(Color.parseColor("#1E293B"), 0, dp(activity, 12)));
+        cancelBtn.setTextColor(pal.secondaryBtnText);
+        cancelBtn.setBackground(roundedBox(pal.secondaryBtnBg, 0, dp(activity, 12)));
         cancelRow.addView(cancelBtn);
 
         final AlertDialog progressDialog = new AlertDialog.Builder(activity)
