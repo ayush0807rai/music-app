@@ -5,17 +5,25 @@ import android.content.Context;
 import android.content.Intent;
 
 /**
- * Triggered automatically by Android immediately after Euphony updates in-place.
- * Deletes cached update APKs so no extra installer copies remain on the user's phone,
- * clears the update notification, and keeps periodic background checks scheduled.
+ * Triggered automatically by Android on MY_PACKAGE_REPLACED and BOOT_COMPLETED.
+ * Cleans up cached APK installers after updates, records update confirmation,
+ * and keeps both background update checks scheduled across reboots/updates.
  */
 public class PackageReplacedReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         if (context == null || intent == null) return;
-        if (!Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) return;
+        String action = intent.getAction();
+        Context appCtx = context.getApplicationContext();
 
-        AppUpdateManager.cleanupStaleUpdates(context.getApplicationContext(), true);
-        AppUpdateCheckService.schedulePeriodic(context.getApplicationContext());
+        if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
+            AppUpdateManager.cleanupStaleUpdates(appCtx, true);
+            AppUpdateManager.markJustUpdated(appCtx);
+            AppUpdateCheckService.schedulePeriodic(appCtx, true);
+            AppUpdateAlarmReceiver.schedule(appCtx);
+        } else if (Intent.ACTION_BOOT_COMPLETED.equals(action)) {
+            AppUpdateCheckService.schedulePeriodic(appCtx, false);
+            AppUpdateAlarmReceiver.schedule(appCtx);
+        }
     }
 }

@@ -18,6 +18,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -26,6 +27,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.widget.Toast;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
@@ -47,21 +49,26 @@ import org.json.JSONObject;
 public final class AppUpdateManager {
     public static final String VERSION_JSON_URL = "https://euphony-portal.vercel.app/version.json";
     public static final String EXTRA_TRIGGER_UPDATE = "com.ayush.euphony.EXTRA_TRIGGER_UPDATE";
-    public static final String UPDATE_CHANNEL_ID = "euphony_app_updates";
+    public static final String UPDATE_CHANNEL_ID = "euphony_app_updates_v2";
     public static final int UPDATE_NOTIFICATION_ID = 2002;
 
     private static final String PREFS_NAME = "euphony_updater_prefs";
     private static final String KEY_LAST_NOTIFIED_CODE = "last_notified_version_code";
     private static final String KEY_DOWNLOADED_CODE = "downloaded_version_code";
+    private static final String KEY_JUST_UPDATED_VERSION = "just_updated_version_name";
     private static final String UPDATES_DIR_NAME = "updates";
     private static final String UPDATE_APK_NAME = "euphony-update.apk";
+    private static final long CHECK_COOLDOWN_MS = 90_000L;
 
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
 
-    private static boolean checkedThisLaunch = false;
+    private static long lastSuccessfulCheckMs = 0L;
+    private static long lastAttemptMs = 0L;
+    private static long sessionDeclinedVersionCode = 0L;
     private static boolean isUiFlowActive = false;
     private static UpdateInfo pendingInstallAfterPermission = null;
+    private static UpdateInfo cachedAvailableUpdate = null;
 
     public static final class UpdateInfo {
         public final long versionCode;
@@ -93,6 +100,47 @@ public final class AppUpdateManager {
         }
     }
 
+    public static String getInstalledVersionName(Context context) {
+        try {
+            PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+            return info.versionName != null ? info.versionName : "";
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    public static void markJustUpdated(Context context) {
+        try {
+            String ver = getInstalledVersionName(context);
+            if (!ver.isEmpty()) {
+                context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString(KEY_JUST_UPDATED_VERSION, ver)
+                    .apply();
+            }
+        } catch (Exception ignored) {}
+    }
+
+    public static void showJustUpdatedNoticeIfNeeded(final Activity activity) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        try {
+            SharedPreferences prefs = activity.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String justUpdated = prefs.getString(KEY_JUST_UPDATED_VERSION, null);
+            if (justUpdated != null && !justUpdated.isEmpty()) {
+                prefs.edit().remove(KEY_JUST_UPDATED_VERSION).apply();
+                MAIN_HANDLER.postDelayed(() -> {
+                    if (!activity.isFinishing() && !activity.isDestroyed()) {
+                        Toast.makeText(
+                            activity.getApplicationContext(),
+                            "Updated to Euphony v" + justUpdated,
+                            Toast.LENGTH_LONG
+                        ).show();
+                    }
+                }, 800L);
+            }
+        } catch (Exception ignored) {}
+    }
+
     public static void cancelUpdateNotification(Context context) {
         try {
             NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -104,7 +152,6 @@ public final class AppUpdateManager {
 
     /**
      * Removes cached installer APKs so old downloaded installers never accumulate storage.
-     * When forceAll is true (e.g., immediately on MY_PACKAGE_REPLACED), deletes everything.
      */
     public static void cleanupStaleUpdates(Context context, boolean forceAll) {
         try {
@@ -138,12 +185,17 @@ public final class AppUpdateManager {
         HttpURLConnection conn = null;
         try {
             String urlWithBust = VERSION_JSON_URL + "?t=" + System.currentTimeMillis();
+            long currentCode = getInstalledVersionCode(context);
+
             conn = (HttpURLConnection) new URL(urlWithBust).openConnection();
             conn.setRequestMethod("GET");
-            conn.setConnectTimeout(8000);
-            conn.setReadTimeout(8000);
+            conn.setInstanceFollowRedirects(true);
+            conn.setConnectTimeout(12000);
+            conn.setReadTimeout(12000);
             conn.setUseCaches(false);
-            conn.setRequestProperty("Cache-Control", "no-cache");
+            conn.setRequestProperty("Cache-Control", "no-cache, no-store");
+            conn.setRequestProperty("Pragma", "no-cache");
+            conn.setRequestProperty("User-Agent", "EuphonyAndroid/" + currentCode);
 
             if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) {
                 return null;
@@ -160,27 +212,48 @@ public final class AppUpdateManager {
             }
 
             JSONObject json = new JSONObject(sb.toString());
+            lastSuccessfulCheckMs = SystemClock.elapsedRealtime();
+
             long remoteCode = json.optLong("versionCode", 0L);
             String versionName = json.optString("versionName", "").trim();
             String apkUrl = json.optString("apkUrl", "").trim();
             String notes = json.optString("notes", "").trim();
             boolean mandatory = json.optBoolean("mandatory", false);
 
-            long currentCode = getInstalledVersionCode(context);
             if (remoteCode > currentCode && !apkUrl.isEmpty()) {
-                return new UpdateInfo(
+                UpdateInfo info = new UpdateInfo(
                     remoteCode,
                     versionName.isEmpty() ? String.valueOf(remoteCode) : versionName,
                     apkUrl,
                     notes,
                     mandatory
                 );
+                cachedAvailableUpdate = info;
+                return info;
+            } else {
+                cachedAvailableUpdate = null;
             }
         } catch (Exception ignored) {
         } finally {
             if (conn != null) conn.disconnect();
         }
         return null;
+    }
+
+    public static void ensureNotificationChannel(Context context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm == null) return;
+                NotificationChannel channel = new NotificationChannel(
+                    UPDATE_CHANNEL_ID,
+                    "App Updates",
+                    NotificationManager.IMPORTANCE_HIGH
+                );
+                channel.setDescription("Notifies when a new Euphony app update is ready to install");
+                nm.createNotificationChannel(channel);
+            } catch (Exception ignored) {}
+        }
     }
 
     public static void showUpdateNotification(Context context, UpdateInfo info, boolean onlyIfNew) {
@@ -202,15 +275,7 @@ public final class AppUpdateManager {
             NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm == null) return;
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                NotificationChannel channel = new NotificationChannel(
-                    UPDATE_CHANNEL_ID,
-                    "App Updates",
-                    NotificationManager.IMPORTANCE_DEFAULT
-                );
-                channel.setDescription("Alerts when a new Euphony app version is ready to install");
-                nm.createNotificationChannel(channel);
-            }
+            ensureNotificationChannel(context);
 
             Intent tapIntent = new Intent(context, MainActivity.class);
             tapIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -221,7 +286,7 @@ public final class AppUpdateManager {
             PendingIntent pendingIntent = PendingIntent.getActivity(context, 42, tapIntent, flags);
 
             String title = "Euphony v" + info.versionName + " Update Available";
-            String summary = "Tap to update in place — keeps your account & playlists saved.";
+            String summary = "Tap to update now — keeps your account & playlists saved.";
             String expanded = (info.notes != null && !info.notes.isEmpty())
                 ? info.notes + "\n\nInstalls directly over your current app without logging you out."
                 : summary;
@@ -232,7 +297,8 @@ public final class AppUpdateManager {
                 .setContentTitle(title)
                 .setContentText(summary)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(expanded))
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
                 .setContentIntent(pendingIntent)
                 .addAction(R.drawable.ic_music_note_notif, "Update Now", pendingIntent)
                 .setAutoCancel(true);
@@ -244,9 +310,18 @@ public final class AppUpdateManager {
 
     public static void checkAndPromptInApp(final MainActivity activity, final boolean forcePromptOrDownload) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
-        if (!forcePromptOrDownload && checkedThisLaunch) return;
         if (isUiFlowActive) return;
-        checkedThisLaunch = true;
+
+        long now = SystemClock.elapsedRealtime();
+        if (!forcePromptOrDownload) {
+            if (lastSuccessfulCheckMs > 0L && (now - lastSuccessfulCheckMs) < CHECK_COOLDOWN_MS) {
+                return;
+            }
+            if (lastAttemptMs > 0L && (now - lastAttemptMs) < 12_000L) {
+                return;
+            }
+        }
+        lastAttemptMs = now;
 
         final Context appCtx = activity.getApplicationContext();
         EXECUTOR.execute(() -> {
@@ -255,15 +330,27 @@ public final class AppUpdateManager {
 
             showUpdateNotification(appCtx, info, !forcePromptOrDownload);
 
-            MAIN_HANDLER.post(() -> {
+            if (!forcePromptOrDownload && sessionDeclinedVersionCode >= info.versionCode) {
+                return;
+            }
+
+            // Short post-launch delay avoids racing the splash screen / notification permission prompt
+            long uiDelay = forcePromptOrDownload ? 150L : 850L;
+            MAIN_HANDLER.postDelayed(() -> {
                 if (activity.isFinishing() || activity.isDestroyed() || isUiFlowActive) return;
                 if (forcePromptOrDownload) {
                     startDownloadAndInstall(activity, info);
                 } else {
                     showUpdateDialog(activity, info);
                 }
-            });
+            }, uiDelay);
         });
+    }
+
+    public static void onNotificationPermissionGranted(Context context) {
+        if (cachedAvailableUpdate != null) {
+            showUpdateNotification(context.getApplicationContext(), cachedAvailableUpdate, true);
+        }
     }
 
     public static void onActivityResumed(final MainActivity activity) {
@@ -273,8 +360,11 @@ public final class AppUpdateManager {
                 final UpdateInfo info = pendingInstallAfterPermission;
                 pendingInstallAfterPermission = null;
                 MAIN_HANDLER.postDelayed(() -> startDownloadAndInstall(activity, info), 250);
+                return;
             }
         }
+        // Retry automatically if cold start had no internet or cooldown elapsed while app was backgrounded
+        checkAndPromptInApp(activity, false);
     }
 
     private static int dp(Context ctx, int dp) {
@@ -378,6 +468,7 @@ public final class AppUpdateManager {
         }
 
         laterBtn.setOnClickListener(v -> {
+            sessionDeclinedVersionCode = info.versionCode;
             isUiFlowActive = false;
             dialog.dismiss();
         });
@@ -388,7 +479,11 @@ public final class AppUpdateManager {
             startDownloadAndInstall(activity, info);
         });
 
-        dialog.setOnCancelListener(d -> isUiFlowActive = false);
+        dialog.setOnCancelListener(d -> {
+            sessionDeclinedVersionCode = info.versionCode;
+            isUiFlowActive = false;
+        });
+        dialog.setOnDismissListener(d -> isUiFlowActive = false);
         dialog.show();
     }
 
@@ -477,6 +572,7 @@ public final class AppUpdateManager {
                 pendingInstallAfterPermission = null;
                 isUiFlowActive = false;
             });
+            permDialog.setOnDismissListener(d -> isUiFlowActive = false);
             permDialog.show();
             return;
         }
@@ -543,6 +639,7 @@ public final class AppUpdateManager {
             isUiFlowActive = false;
             progressDialog.dismiss();
         });
+        progressDialog.setOnDismissListener(d -> isUiFlowActive = false);
 
         progressDialog.show();
 
@@ -551,7 +648,6 @@ public final class AppUpdateManager {
             File updatesDir = new File(appCtx.getCacheDir(), UPDATES_DIR_NAME);
             if (!updatesDir.exists()) updatesDir.mkdirs();
 
-            // Clean any older cached installers before writing the new one
             cleanupStaleUpdates(appCtx, true);
             if (!updatesDir.exists()) updatesDir.mkdirs();
 
@@ -560,10 +656,10 @@ public final class AppUpdateManager {
 
             HttpURLConnection conn = null;
             try {
-                conn = (HttpURLConnection) new URL(info.apkUrl).openConnection();
+                conn = (HttpURLConnection) new URL(info.apkUrl + "?t=" + System.currentTimeMillis()).openConnection();
                 conn.setInstanceFollowRedirects(true);
-                conn.setConnectTimeout(12000);
-                conn.setReadTimeout(20000);
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(25000);
                 conn.connect();
 
                 if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) {
@@ -649,7 +745,6 @@ public final class AppUpdateManager {
                         );
                         activity.startActivity(installIntent);
                     } catch (Exception e) {
-                        // Fallback: open portal download link in browser
                         try {
                             activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(info.apkUrl)));
                         } catch (Exception ignored) {}

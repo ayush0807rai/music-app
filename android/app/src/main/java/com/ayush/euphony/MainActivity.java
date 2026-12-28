@@ -176,10 +176,21 @@ public class MainActivity extends BridgeActivity {
 
         handleOAuthIntent(getIntent());
 
+        AppUpdateManager.ensureNotificationChannel(this);
         AppUpdateManager.cleanupStaleUpdates(this, false);
-        AppUpdateCheckService.schedulePeriodic(this);
+        AppUpdateManager.showJustUpdatedNoticeIfNeeded(this);
+        AppUpdateCheckService.schedulePeriodic(this, false);
+        AppUpdateAlarmReceiver.schedule(this);
         boolean triggerUpdate = getIntent() != null && getIntent().getBooleanExtra(AppUpdateManager.EXTRA_TRIGGER_UPDATE, false);
         AppUpdateManager.checkAndPromptInApp(this, triggerUpdate);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 101 && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            AppUpdateManager.onNotificationPermissionGranted(this);
+        }
     }
 
     @Override
