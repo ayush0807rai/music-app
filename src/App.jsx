@@ -66,7 +66,7 @@ const CrossfadeIcon = ({ size = 20, color = "currentColor", style = {} }) => (
   <Blend size={size} color={color} style={{ ...style, flexShrink: 0 }} />
 );
 
-const SortableSourceItem = ({ item, playSong, sourceName, isDarkMode = true }) => {
+const SortableSourceItem = ({ item, playSong, sourceName, isDarkMode = true, rowBg, rowBorder }) => {
   const song = item.track;
   const actualIndex = item.originalIndex;
   const {
@@ -93,17 +93,20 @@ const SortableSourceItem = ({ item, playSong, sourceName, isDarkMode = true }) =
         {...attributes} 
         {...listeners}
         style={{
-          display: "flex", alignItems: "center", gap: "10px", padding: "6px 8px",
+          display: "flex", alignItems: "center", gap: "10px", padding: "8px 10px",
+          background: rowBg || (isDarkMode ? "rgba(255, 255, 255, 0.08)" : "rgba(255, 255, 255, 0.8)"),
+          border: rowBorder || (isDarkMode ? "1px solid rgba(255, 255, 255, 0.12)" : "1px solid rgba(26, 43, 76, 0.1)"),
+          borderRadius: "12px",
           boxShadow: isDragging ? "0 10px 20px rgba(0,0,0,0.3)" : "none",
           cursor: isDragging ? "grabbing" : "pointer"
         }}
       >
-        <div onClick={(e) => { e.stopPropagation(); playSong(); }} style={{ width: "36px", height: "36px", borderRadius: "4px", overflow: "hidden", flexShrink: 0, backgroundColor: "#222", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-          {song.poster_url ? <img src={getOptimizedPosterUrl(song.poster_url, 120)} onError={applyImgFallback(song.poster_url)} loading="lazy" decoding="async" alt="" style={{ width: "100%", height: "100%", objectFit: "cover", pointerEvents: "none" }} /> : <ImageIcon size={16} color="#888" />}
+        <div onClick={(e) => { e.stopPropagation(); playSong(); }} style={{ width: "36px", height: "36px", borderRadius: "4px", overflow: "hidden", flexShrink: 0, backgroundColor: isDarkMode ? "rgba(255,255,255,0.12)" : "rgba(26,43,76,0.1)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+          {song.poster_url ? <img src={getOptimizedPosterUrl(song.poster_url, 120)} onError={applyImgFallback(song.poster_url)} loading="lazy" decoding="async" alt="" style={{ width: "100%", height: "100%", objectFit: "cover", pointerEvents: "none" }} /> : <ImageIcon size={16} color={isDarkMode ? "#888" : "#64748B"} />}
         </div>
         <div onClick={(e) => { e.stopPropagation(); playSong(); }} style={{ minWidth: 0, flex: 1, cursor: "pointer" }}>
           <div style={{ fontSize: "13px", fontWeight: "600", color: isDarkMode ? "#FFFFFF" : "#1A2B4C", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none" }}>{song.title}</div>
-          <div style={{ fontSize: "11px", color: isDarkMode ? "rgba(255,255,255,0.65)" : "#64748B", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none" }}>{song.artist}</div>
+          <div style={{ fontSize: "11px", color: isDarkMode ? "rgba(255,255,255,0.65)" : "rgba(26,43,76,0.65)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none" }}>{song.artist}</div>
         </div>
 
       </div>
@@ -111,7 +114,7 @@ const SortableSourceItem = ({ item, playSong, sourceName, isDarkMode = true }) =
   );
 };
 
-const SortableQueueItem = ({ song, index, activeId, playFromQueue, removeFromQueue, isDarkMode = true }) => {
+const SortableQueueItem = ({ song, index, activeId, playFromQueue, removeFromQueue, isDarkMode = true, rowBg, rowBorder }) => {
   const {
     attributes,
     listeners,
@@ -136,17 +139,20 @@ const SortableQueueItem = ({ song, index, activeId, playFromQueue, removeFromQue
         {...attributes} 
         {...listeners}
         style={{
-          display: "flex", alignItems: "center", gap: "10px", padding: "6px 8px",
+          display: "flex", alignItems: "center", gap: "10px", padding: "8px 10px",
+          background: rowBg || (isDarkMode ? "rgba(255, 255, 255, 0.08)" : "rgba(255, 255, 255, 0.8)"),
+          border: rowBorder || (isDarkMode ? "1px solid rgba(255, 255, 255, 0.12)" : "1px solid rgba(26, 43, 76, 0.1)"),
+          borderRadius: "12px",
           boxShadow: isDragging ? "0 10px 20px rgba(0,0,0,0.3)" : "none",
           cursor: isDragging ? "grabbing" : "pointer"
         }}
       >
-        <div onClick={(e) => { e.stopPropagation(); playFromQueue(index); }} style={{ width: "36px", height: "36px", borderRadius: "4px", overflow: "hidden", flexShrink: 0, backgroundColor: isDarkMode ? "#222" : "rgba(26,43,76,0.1)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+        <div onClick={(e) => { e.stopPropagation(); playFromQueue(index); }} style={{ width: "36px", height: "36px", borderRadius: "4px", overflow: "hidden", flexShrink: 0, backgroundColor: isDarkMode ? "rgba(255,255,255,0.12)" : "rgba(26,43,76,0.1)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
           {song.poster_url ? <img src={getOptimizedPosterUrl(song.poster_url, 120)} onError={applyImgFallback(song.poster_url)} loading="lazy" decoding="async" alt="" style={{ width: "100%", height: "100%", objectFit: "cover", pointerEvents: "none" }} /> : <ImageIcon size={16} color={isDarkMode ? "#888" : "#64748B"} />}
         </div>
         <div onClick={(e) => { e.stopPropagation(); playFromQueue(index); }} style={{ minWidth: 0, flex: 1, cursor: "pointer" }}>
           <div style={{ fontSize: "13px", fontWeight: "600", color: isDarkMode ? "#FFFFFF" : "#1A2B4C", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none" }}>{song.title}</div>
-          <div style={{ fontSize: "11px", color: isDarkMode ? "rgba(255,255,255,0.65)" : "#64748B", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none" }}>{song.artist}</div>
+          <div style={{ fontSize: "11px", color: isDarkMode ? "rgba(255,255,255,0.65)" : "rgba(26,43,76,0.65)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none" }}>{song.artist}</div>
         </div>
         <button onClick={(e) => { e.stopPropagation(); removeFromQueue(index, e); }} style={{ background: "transparent", border: "none", color: isDarkMode ? "rgba(255,255,255,0.45)" : "rgba(26,43,76,0.45)", cursor: "pointer", padding: "8px", flexShrink: 0 }} className="hover-effect">
           <X size={14} />
@@ -8067,7 +8073,7 @@ export default function App() {
   };
 
   const renderQueueBlock = (isMobile, customBg) => {
-    const isDark = isDarkMode || customBg === "transparent";
+    const isDark = isDarkMode;
     return (
       <div className="custom-scrollbar" style={{ width: "100%", height: "100%", padding: customBg !== undefined ? "4px 0" : (isMobile ? "16px" : "18px"), overflowY: "auto", background: customBg !== undefined ? customBg : songTheme.modalBg, backdropFilter: customBg !== undefined ? "none" : "blur(24px)", WebkitBackdropFilter: customBg !== undefined ? "none" : "blur(24px)", border: customBg !== undefined ? "none" : songTheme.modalBorder, boxShadow: customBg !== undefined ? "none" : songTheme.modalShadow, borderRadius: "12px", textAlign: "left", color: songTheme.textColor }}>
         <div style={{ marginBottom: "22px" }}>
@@ -8118,6 +8124,8 @@ export default function App() {
                       playFromQueue={playFromQueue}
                       removeFromQueue={removeFromQueue}
                       isDarkMode={isDark}
+                      rowBg={songTheme.rowBg}
+                      rowBorder={songTheme.rowBorder}
                     />
                   ))}
                 </div>
@@ -8149,6 +8157,8 @@ export default function App() {
                       playSong={() => handlePlaySong(item.originalIndex, playbackQueue, playbackSourceName)}
                       sourceName={playbackSourceName}
                       isDarkMode={isDark}
+                      rowBg={songTheme.rowBg}
+                      rowBorder={songTheme.rowBorder}
                     />
                   ))}
                 </div>
@@ -8572,21 +8582,21 @@ export default function App() {
           -webkit-touch-callout: none;
           -webkit-user-select: none;
           user-select: none;
-          background: ${isDarkMode ? "linear-gradient(180deg, rgba(25, 81, 252, 0.28) 0%, rgba(11, 44, 177, 0.44) 40%, rgba(3, 25, 91, 0.9) 100%)" : "linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.12) 52%, rgba(255, 255, 255, 0.2) 100%)"};
-          border: 1px solid ${isDarkMode ? "rgba(100, 165, 255, 0.26)" : "rgba(255, 255, 255, 0.45)"};
-          border-top: 1px solid ${isDarkMode ? "rgba(180, 220, 255, 0.48)" : "rgba(255, 255, 255, 0.82)"};
+          background: ${isDarkMode ? "rgba(255, 255, 255, 0.08)" : "rgba(255, 255, 255, 0.55)"};
+          border: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.12)" : "rgba(26, 43, 76, 0.1)"};
+          border-top: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.18)" : "rgba(255, 255, 255, 0.85)"};
           border-radius: 12px;
-          box-shadow: ${isDarkMode ? "0 4px 14px rgba(1, 8, 35, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.18)" : "0 8px 24px rgba(24, 38, 48, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.55)"};
+          box-shadow: ${isDarkMode ? "0 4px 12px rgba(0, 0, 0, 0.2)" : "0 6px 18px rgba(26, 43, 76, 0.08)"};
           transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
           contain: paint;
           isolation: isolate;
         }
         @media (hover: hover) and (pointer: fine) {
           .glass-row:hover {
-            background: ${isDarkMode ? "linear-gradient(180deg, rgba(25, 81, 252, 0.46) 0%, rgba(11, 44, 177, 0.62) 40%, rgba(3, 25, 91, 0.95) 100%)" : "linear-gradient(180deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.18) 52%, rgba(255, 255, 255, 0.28) 100%)"};
-            border: 1px solid ${isDarkMode ? "rgba(130, 195, 255, 0.45)" : "rgba(255, 255, 255, 0.62)"};
-            border-top: 1px solid ${isDarkMode ? "rgba(215, 238, 255, 0.72)" : "rgba(255, 255, 255, 0.96)"};
-            box-shadow: ${isDarkMode ? "0 6px 18px rgba(1, 10, 42, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.28)" : "0 10px 28px rgba(24, 38, 48, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.7)"};
+            background: ${isDarkMode ? "rgba(255, 255, 255, 0.13)" : "rgba(255, 255, 255, 0.72)"};
+            border: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.18)" : "rgba(26, 43, 76, 0.16)"};
+            border-top: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.25)" : "rgba(255, 255, 255, 0.98)"};
+            box-shadow: ${isDarkMode ? "0 6px 16px rgba(0, 0, 0, 0.28)" : "0 8px 22px rgba(26, 43, 76, 0.12)"};
           }
         }
         .glass-btn-primary {
@@ -10491,8 +10501,8 @@ export default function App() {
             >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", flexShrink: 0 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                  <ListMusic size={22} color="#FFFFFF" />
-                  <h2 style={{ margin: 0, fontSize: "20px", fontWeight: "800", color: "#FFFFFF", letterSpacing: "-0.3px" }}>Queue</h2>
+                  <ListMusic size={22} color={songTheme.textColor} />
+                  <h2 style={{ margin: 0, fontSize: "20px", fontWeight: "800", color: songTheme.textColor, letterSpacing: "-0.3px" }}>Queue</h2>
                   {userQueue.length > 0 && (
                     <span style={{ background: COLORS.spotifyGreen, color: "#FFFFFF", borderRadius: "12px", padding: "2px 8px", fontSize: "11px", fontWeight: "700" }}>
                       {userQueue.length}
@@ -10502,9 +10512,9 @@ export default function App() {
                 <button
                   onClick={() => { openedFromTrackOptionsRef.current = false; setShowFullscreenQueueModal(false); }}
                   style={{
-                    background: isDarkMode ? "rgba(255, 255, 255, 0.12)" : "rgba(255, 255, 255, 0.15)",
+                    background: isDarkMode ? "rgba(255, 255, 255, 0.12)" : "rgba(26, 43, 76, 0.08)",
                     border: "none",
-                    color: "#FFFFFF",
+                    color: songTheme.textColor,
                     width: "32px",
                     height: "32px",
                     borderRadius: "50%",
@@ -10544,11 +10554,11 @@ export default function App() {
                 color: songTheme.textColor
               }}
             >
-              <div style={{ width: "40px", height: "4px", background: isDarkMode ? "rgba(255,255,255,0.3)" : "rgba(255,255,255,0.4)", borderRadius: "2px", margin: "0 auto 20px" }} />
+              <div style={{ width: "40px", height: "4px", background: isDarkMode ? "rgba(255,255,255,0.3)" : "rgba(26,43,76,0.22)", borderRadius: "2px", margin: "0 auto 20px" }} />
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                  <ListMusic size={22} color="#FFFFFF" />
-                  <h2 style={{ margin: 0, fontSize: "20px", fontWeight: "800", color: "#FFFFFF" }}>Queue</h2>
+                  <ListMusic size={22} color={songTheme.textColor} />
+                  <h2 style={{ margin: 0, fontSize: "20px", fontWeight: "800", color: songTheme.textColor }}>Queue</h2>
                   {userQueue.length > 0 && (
                     <span style={{ background: COLORS.spotifyGreen, color: "#FFFFFF", borderRadius: "12px", padding: "2px 8px", fontSize: "11px", fontWeight: "700" }}>
                       {userQueue.length}
@@ -10558,9 +10568,9 @@ export default function App() {
                 <button
                   onClick={() => { openedFromTrackOptionsRef.current = false; setShowFullscreenQueueModal(false); }}
                   style={{
-                    background: isDarkMode ? "rgba(255, 255, 255, 0.12)" : "rgba(255, 255, 255, 0.15)",
+                    background: isDarkMode ? "rgba(255, 255, 255, 0.12)" : "rgba(26, 43, 76, 0.08)",
                     border: "none",
-                    color: "#FFFFFF",
+                    color: songTheme.textColor,
                     width: "32px",
                     height: "32px",
                     borderRadius: "50%",
