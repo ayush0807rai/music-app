@@ -620,7 +620,7 @@ export default function App() {
     localStorage.setItem("euphony_dark_mode", isDarkMode);
 
     const applyThemeToSystem = async () => {
-      const bgColor = isDarkMode ? "#121A2F" : "#F3F0E6";
+      const bgColor = isDarkMode ? (Capacitor.isNativePlatform() ? "#121A2F" : "#0C1324") : "#F3F0E6";
 
       // 1. Update HTML meta theme-color for web browsers & PWA
       try {
@@ -668,9 +668,10 @@ export default function App() {
     });
   };
 
+  const isNativeApp = Capacitor.isNativePlatform();
   const COLORS = isDarkMode ? {
-    bgBase: "#121A2F",
-    bgPanel: "#1A2B4C",
+    bgBase: isNativeApp ? "#121A2F" : "#0C1324",
+    bgPanel: isNativeApp ? "#1A2B4C" : "#111C35",
     primary: "#F3F0E6",
     textMain: "#F3F0E6",
     textMuted: "rgba(243, 240, 230, 0.6)",
@@ -680,7 +681,7 @@ export default function App() {
     invertedMuted: "rgba(18, 26, 47, 0.4)",
     invertedShadow: "rgba(18, 26, 47, 0.6)",
     invertedShadowStrong: "rgba(18, 26, 47, 0.8)",
-    heroTop: "#233B6E",
+    heroTop: isNativeApp ? "#233B6E" : "#18294D",
     imageBg: "rgba(255, 255, 255, 0.1)"
   } : {
     bgBase: "#F3F0E6",
@@ -8401,26 +8402,26 @@ export default function App() {
           position: relative;
           border-radius: 22px;
           overflow: hidden;
-          border: 1px solid rgba(255, 255, 255, 0.14);
-          border-top: 1px solid rgba(255, 255, 255, 0.26);
-          box-shadow: 0 20px 48px rgba(4, 9, 24, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-          background: linear-gradient(160deg, #0D1830 0%, #16284F 48%, #0B1428 100%);
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          border-top: 1px solid rgba(255, 255, 255, 0.22);
+          box-shadow: 0 18px 44px rgba(4, 9, 24, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+          background: radial-gradient(ellipse 85% 50% at 15% 10%, rgba(56, 114, 224, 0.16), transparent 65%), radial-gradient(ellipse 75% 50% at 85% 90%, rgba(99, 102, 241, 0.12), transparent 65%), linear-gradient(165deg, #101A33 0%, #152344 50%, #0E172E 100%);
         }
         .web-list-glass-card {
           position: relative;
           z-index: 1;
           display: flex;
           flex-direction: column;
-          background: rgba(13, 22, 44, 0.58);
-          backdrop-filter: blur(26px) saturate(175%);
-          -webkit-backdrop-filter: blur(26px) saturate(175%);
+          background: rgba(17, 28, 53, 0.62);
+          backdrop-filter: blur(26px) saturate(165%);
+          -webkit-backdrop-filter: blur(26px) saturate(165%);
         }
         .web-list-glass-row {
           touch-action: pan-y;
           -webkit-touch-callout: none;
           -webkit-user-select: none;
           user-select: none;
-          background: transparent !important;
+          background: rgba(255, 255, 255, 0.02) !important;
           border: none !important;
           border-radius: 0 !important;
           box-shadow: none !important;
@@ -8428,11 +8429,11 @@ export default function App() {
         }
         @media (hover: hover) and (pointer: fine) {
           .web-list-glass-row:hover {
-            background: rgba(255, 255, 255, 0.08) !important;
+            background: rgba(255, 255, 255, 0.075) !important;
           }
         }
         .web-list-glass-row.active {
-          background: linear-gradient(90deg, rgba(29, 185, 84, 0.18) 0%, rgba(77, 166, 255, 0.16) 58%, rgba(255, 255, 255, 0.06) 100%) !important;
+          background: rgba(255, 255, 255, 0.09) !important;
           box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(255, 255, 255, 0.08) !important;
         }
         .web-list-glass-separator {
@@ -11100,7 +11101,6 @@ export default function App() {
 
                     {(() => {
                       const useWebListGlass = !Capacitor.isNativePlatform() && isDarkMode;
-                      const glassArtUrl = useWebListGlass ? getBackdropThumbUrl(currentTrack?.poster_url || displayedSongs[0]?.poster_url) : null;
                       const renderPlaylistRow = (track, index) => {
                         const isSelected = currentTrack?.id === track.id;
                         return (
@@ -11172,34 +11172,6 @@ export default function App() {
                       if (useWebListGlass) {
                         return (
                           <div className="web-list-glass-section" style={{ marginTop: "12px" }}>
-                            {glassArtUrl && (
-                              <div
-                                aria-hidden="true"
-                                style={{
-                                  position: "absolute",
-                                  inset: "-24px",
-                                  backgroundImage: `url(${glassArtUrl})`,
-                                  backgroundSize: "cover",
-                                  backgroundPosition: "center",
-                                  filter: "blur(42px) saturate(155%) brightness(0.42)",
-                                  opacity: 0.65,
-                                  pointerEvents: "none",
-                                  zIndex: 0
-                                }}
-                              />
-                            )}
-                            <div
-                              aria-hidden="true"
-                              style={{
-                                position: "absolute",
-                                inset: 0,
-                                background: dominantRgb
-                                  ? `radial-gradient(circle at 20% 10%, rgba(${dominantRgb.r}, ${dominantRgb.g}, ${dominantRgb.b}, 0.28), transparent 62%), radial-gradient(circle at 85% 90%, rgba(77, 166, 255, 0.18), transparent 60%), linear-gradient(180deg, rgba(13, 22, 46, 0.72) 0%, rgba(16, 29, 58, 0.62) 50%, rgba(10, 17, 36, 0.80) 100%)`
-                                  : "radial-gradient(circle at 20% 10%, rgba(59, 130, 246, 0.24), transparent 62%), radial-gradient(circle at 85% 90%, rgba(139, 92, 246, 0.20), transparent 60%), linear-gradient(180deg, rgba(13, 22, 46, 0.78) 0%, rgba(16, 29, 58, 0.68) 50%, rgba(10, 17, 36, 0.84) 100%)",
-                                pointerEvents: "none",
-                                zIndex: 0
-                              }}
-                            />
                             <div className="web-list-glass-card">
                               {displayedSongs.map(renderPlaylistRow)}
                             </div>
@@ -11465,7 +11437,6 @@ export default function App() {
 
                 {displayedSongs.length > 0 ? (() => {
                   const useWebListGlass = !Capacitor.isNativePlatform() && isDarkMode;
-                  const glassArtUrl = useWebListGlass ? getBackdropThumbUrl(currentTrack?.poster_url || displayedSongs[0]?.poster_url) : null;
                   const renderGlobalRow = (track, index) => {
                     const isSelected = currentTrack?.id === track.id;
                     return (
@@ -11530,34 +11501,6 @@ export default function App() {
                   if (useWebListGlass) {
                     return (
                       <div className="web-list-glass-section">
-                        {glassArtUrl && (
-                          <div
-                            aria-hidden="true"
-                            style={{
-                              position: "absolute",
-                              inset: "-24px",
-                              backgroundImage: `url(${glassArtUrl})`,
-                              backgroundSize: "cover",
-                              backgroundPosition: "center",
-                              filter: "blur(42px) saturate(155%) brightness(0.42)",
-                              opacity: 0.65,
-                              pointerEvents: "none",
-                              zIndex: 0
-                            }}
-                          />
-                        )}
-                        <div
-                          aria-hidden="true"
-                          style={{
-                            position: "absolute",
-                            inset: 0,
-                            background: dominantRgb
-                              ? `radial-gradient(circle at 20% 10%, rgba(${dominantRgb.r}, ${dominantRgb.g}, ${dominantRgb.b}, 0.28), transparent 62%), radial-gradient(circle at 85% 90%, rgba(77, 166, 255, 0.18), transparent 60%), linear-gradient(180deg, rgba(13, 22, 46, 0.72) 0%, rgba(16, 29, 58, 0.62) 50%, rgba(10, 17, 36, 0.80) 100%)`
-                              : "radial-gradient(circle at 20% 10%, rgba(59, 130, 246, 0.24), transparent 62%), radial-gradient(circle at 85% 90%, rgba(139, 92, 246, 0.20), transparent 60%), linear-gradient(180deg, rgba(13, 22, 46, 0.78) 0%, rgba(16, 29, 58, 0.68) 50%, rgba(10, 17, 36, 0.84) 100%)",
-                            pointerEvents: "none",
-                            zIndex: 0
-                          }}
-                        />
                         <div className="web-list-glass-card">
                           {displayedSongs.map(renderGlobalRow)}
                         </div>
