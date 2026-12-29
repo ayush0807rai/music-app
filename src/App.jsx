@@ -942,15 +942,15 @@ export default function App() {
 
   const isNativeApp = Capacitor.isNativePlatform();
   const appVersionLabel = useMemo(() => {
-    const fallbackVer = "3.9";
+    const fallbackVer = "4.0";
     if (isNativeApp) {
       try {
         const nativeVer = String(window.EuphonyNativeMedia?.getAppVersion?.() || "").replace(/^v/i, "").trim();
-        return `App v${nativeVer || fallbackVer}`;
+        return `v${nativeVer || fallbackVer}`;
       } catch (e) {}
-      return `App v${fallbackVer}`;
+      return `v${fallbackVer}`;
     }
-    return `Web v${fallbackVer}`;
+    return `v${fallbackVer}`;
   }, [isNativeApp]);
   const COLORS = isDarkMode ? {
     bgBase: "#02103A",
@@ -10710,16 +10710,9 @@ export default function App() {
           }}
           title={isRefreshing ? "Refreshing Euphony..." : "Click Euphony to refresh"}
         >
-          <span style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-start", lineHeight: 1 }}>
-            <h1 style={{ margin: 0, fontSize: isDesktop ? (isWideDesktop ? "24px" : "20px") : "27px", color: COLORS.primary, fontWeight: "800", letterSpacing: isDesktop ? "-0.5px" : "-0.7px", lineHeight: 1 }}>
-              Euphony
-            </h1>
-            {isDesktop && (
-              <span style={{ marginTop: "3px", fontSize: "10.5px", fontWeight: "600", letterSpacing: "0.04em", color: COLORS.textMuted, lineHeight: 1 }}>
-                {appVersionLabel}
-              </span>
-            )}
-          </span>
+          <h1 style={{ margin: 0, fontSize: isDesktop ? (isWideDesktop ? "24px" : "20px") : "27px", color: COLORS.primary, fontWeight: "800", letterSpacing: isDesktop ? "-0.5px" : "-0.7px", lineHeight: 1 }}>
+            Euphony
+          </h1>
         </button>
         <div style={{ display: "flex", gap: isDesktop ? (isWideDesktop ? "12px" : "8px") : "6px", alignItems: "center", flexShrink: 0 }}>
           {isDesktop ? (
@@ -11275,6 +11268,9 @@ export default function App() {
                   <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{pl.name}</span>
                 </div>
               ))}
+            </div>
+            <div style={{ flexShrink: 0, marginTop: isWideDesktop ? "-10px" : "-6px", fontSize: "11.5px", fontWeight: "600", letterSpacing: "0.03em", color: COLORS.textMuted, userSelect: "none" }}>
+              {appVersionLabel}
             </div>
           </div>
         )}
