@@ -11199,7 +11199,7 @@ export default function App() {
       })()}
 
       {/* MAIN BODY */}
-      <div style={{ display: "flex", flex: 1, overflow: "hidden", padding: isDesktop ? (isWideDesktop ? "12px" : "8px") : "4px", gap: isDesktop ? (isWideDesktop ? "12px" : "8px") : "0" }}>
+      <div style={{ display: "flex", flex: 1, overflow: "hidden", padding: isDesktop ? (isWideDesktop ? "12px" : "8px") : "0", gap: isDesktop ? (isWideDesktop ? "12px" : "8px") : "0" }}>
 
         {/* LEFT SIDEBAR */}
         {isDesktop && (
@@ -11965,18 +11965,18 @@ export default function App() {
         )}
       </div>
 
-      {/* NATIVE ANDROID SYSTEM NAV BAR SCRIM (Keeps scrolling content clean behind 3-button / gesture nav bar like Spotify) */}
-      {!isDesktop && Capacitor.isNativePlatform() && !isMobilePlayerOpen && (
+      {/* DIFFUSED BOTTOM EDGE FADE (Seamlessly blends scrolling rows behind mini-player & transparent 3-button / gesture nav bar) */}
+      {!isDesktop && !isMobilePlayerOpen && (
         <div
           style={{
             position: "fixed",
             left: 0,
             right: 0,
             bottom: 0,
-            height: "calc(max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px)) + 14px)",
+            height: "calc(max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px)) + 34px)",
             background: isDarkMode
-              ? "linear-gradient(to top, #1A2B4C 62%, rgba(26, 43, 76, 0.85) 84%, transparent 100%)"
-              : "linear-gradient(to top, #FAFAF7 62%, rgba(250, 250, 247, 0.85) 84%, transparent 100%)",
+              ? "linear-gradient(to top, rgba(2, 16, 58, 0.72) 0%, rgba(2, 16, 58, 0.34) 48%, transparent 100%)"
+              : "linear-gradient(to top, rgba(126, 144, 156, 0.72) 0%, rgba(126, 144, 156, 0.34) 48%, transparent 100%)",
             pointerEvents: "none",
             zIndex: 1990
           }}

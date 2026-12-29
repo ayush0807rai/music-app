@@ -135,6 +135,10 @@ public class MainActivity extends BridgeActivity {
                 WindowCompat.setDecorFitsSystemWindows(window, false);
                 window.setStatusBarColor(Color.TRANSPARENT);
                 window.setNavigationBarColor(Color.TRANSPARENT);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    window.setStatusBarContrastEnforced(false);
+                    window.setNavigationBarContrastEnforced(false);
+                }
 
                 WindowInsetsControllerCompat insetsController = WindowCompat.getInsetsController(window, window.getDecorView());
                 if (insetsController != null) {
@@ -166,7 +170,7 @@ public class MainActivity extends BridgeActivity {
             if (webView != null) {
                 WebSettings settings = webView.getSettings();
                 settings.setMediaPlaybackRequiresUserGesture(false);
-                webView.setBackgroundColor(Color.parseColor("#03195B"));
+                webView.setBackgroundColor(Color.parseColor("#02103A"));
                 webView.addJavascriptInterface(new NativeMediaBridge(), "EuphonyNativeMedia");
                 webView.postDelayed(this::injectSafeAreaInsets, 400);
                 webView.postDelayed(this::injectSafeAreaInsets, 1200);
@@ -321,6 +325,12 @@ public class MainActivity extends BridgeActivity {
                 try {
                     Window window = getWindow();
                     if (window != null) {
+                        window.setStatusBarColor(Color.TRANSPARENT);
+                        window.setNavigationBarColor(Color.TRANSPARENT);
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            window.setStatusBarContrastEnforced(false);
+                            window.setNavigationBarContrastEnforced(false);
+                        }
                         WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
                         if (controller != null) {
                             controller.setAppearanceLightStatusBars(lightBackground);
