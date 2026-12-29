@@ -44,6 +44,7 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import org.json.JSONObject;
 
 public final class AppUpdateManager {
@@ -62,6 +63,7 @@ public final class AppUpdateManager {
     private static final long CHECK_COOLDOWN_MS = 90_000L;
 
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final ExecutorService DOWNLOAD_EXECUTOR = Executors.newCachedThreadPool();
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
 
     private static long lastSuccessfulCheckMs = 0L;
@@ -75,13 +77,15 @@ public final class AppUpdateManager {
         public final long versionCode;
         public final String versionName;
         public final String apkUrl;
+        public final String fallbackApkUrl;
         public final String notes;
         public final boolean mandatory;
 
-        public UpdateInfo(long versionCode, String versionName, String apkUrl, String notes, boolean mandatory) {
+        public UpdateInfo(long versionCode, String versionName, String apkUrl, String fallbackApkUrl, String notes, boolean mandatory) {
             this.versionCode = versionCode;
             this.versionName = versionName;
             this.apkUrl = apkUrl;
+            this.fallbackApkUrl = fallbackApkUrl != null ? fallbackApkUrl : "";
             this.notes = notes;
             this.mandatory = mandatory;
         }
@@ -238,6 +242,7 @@ public final class AppUpdateManager {
             long remoteCode = json.optLong("versionCode", 0L);
             String versionName = json.optString("versionName", "").trim();
             String apkUrl = json.optString("apkUrl", "").trim();
+            String fallbackApkUrl = json.optString("fallbackApkUrl", "").trim();
             String notes = json.optString("notes", "").trim();
             boolean mandatory = json.optBoolean("mandatory", false);
 
@@ -246,6 +251,7 @@ public final class AppUpdateManager {
                     remoteCode,
                     versionName.isEmpty() ? String.valueOf(remoteCode) : versionName,
                     apkUrl,
+                    fallbackApkUrl,
                     notes,
                     mandatory
                 );
@@ -673,11 +679,25 @@ public final class AppUpdateManager {
         crLp.topMargin = dp(activity, 18);
         box.addView(cancelRow, crLp);
 
-        Button cancelBtn = new Button(activity);
+        final Button cancelBtn = new Button(activity);
         cancelBtn.setText("Cancel");
         cancelBtn.setAllCaps(false);
         cancelBtn.setTextColor(pal.secondaryBtnText);
         cancelBtn.setBackground(roundedBox(pal.secondaryBtnBg, 0, dp(activity, 12)));
+
+        final Button browserBtn = new Button(activity);
+        browserBtn.setText("Open in Browser");
+        browserBtn.setAllCaps(false);
+        browserBtn.setTypeface(null, Typeface.BOLD);
+        browserBtn.setTextColor(Color.WHITE);
+        browserBtn.setBackground(roundedBox(pal.primaryBtnBg, 0, dp(activity, 12)));
+        browserBtn.setPadding(dp(activity, 16), dp(activity, 10), dp(activity, 16), dp(activity, 10));
+        browserBtn.setVisibility(android.view.View.GONE);
+        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        bLp.rightMargin = dp(activity, 10);
+        cancelRow.addView(browserBtn, bLp);
         cancelRow.addView(cancelBtn);
 
         final AlertDialog progressDialog = new AlertDialog.Builder(activity)
@@ -688,17 +708,33 @@ public final class AppUpdateManager {
             progressDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         }
 
+        final AtomicReference<HttpURLConnection> activeConnRef = new AtomicReference<>(null);
+
         cancelBtn.setOnClickListener(v -> {
             cancelled.set(true);
             isUiFlowActive = false;
+            final HttpURLConnection c = activeConnRef.getAndSet(null);
+            if (c != null) {
+                DOWNLOAD_EXECUTOR.execute(() -> {
+                    try { c.disconnect(); } catch (Exception ignored) {}
+                });
+            }
             progressDialog.dismiss();
+        });
+        browserBtn.setOnClickListener(v -> {
+            cancelled.set(true);
+            isUiFlowActive = false;
+            progressDialog.dismiss();
+            try {
+                activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://euphony-portal.vercel.app")));
+            } catch (Exception ignored) {}
         });
         progressDialog.setOnDismissListener(d -> isUiFlowActive = false);
 
         progressDialog.show();
 
         final Context appCtx = activity.getApplicationContext();
-        EXECUTOR.execute(() -> {
+        DOWNLOAD_EXECUTOR.execute(() -> {
             File updatesDir = new File(appCtx.getCacheDir(), UPDATES_DIR_NAME);
             if (!updatesDir.exists()) updatesDir.mkdirs();
 
@@ -708,67 +744,145 @@ public final class AppUpdateManager {
             File partFile = new File(updatesDir, UPDATE_APK_NAME + ".part");
             File finalFile = new File(updatesDir, UPDATE_APK_NAME);
 
-            HttpURLConnection conn = null;
-            try {
-                conn = (HttpURLConnection) new URL(info.apkUrl + "?t=" + System.currentTimeMillis()).openConnection();
-                conn.setInstanceFollowRedirects(true);
-                conn.setConnectTimeout(15000);
-                conn.setReadTimeout(25000);
-                conn.connect();
+            String versionSep = info.apkUrl.contains("?") ? "&" : "?";
+            String primaryUrl = info.apkUrl + versionSep + "v=" + info.versionCode;
+            String fallbackRaw = (info.fallbackApkUrl != null && !info.fallbackApkUrl.isEmpty())
+                ? info.fallbackApkUrl
+                : "https://raw.githubusercontent.com/ayush0807rai/euphony-portal/main/public/downloads/Euphony.apk";
+            String fallbackSep = fallbackRaw.contains("?") ? "&" : "?";
+            String fallbackUrl = fallbackRaw + fallbackSep + "v=" + info.versionCode;
 
-                if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) {
-                    throw new RuntimeException("HTTP " + conn.getResponseCode());
-                }
+            String[] candidateUrls = new String[] { primaryUrl, primaryUrl, fallbackUrl, fallbackUrl };
+            long expectedTotalBytes = -1L;
+            boolean success = false;
 
-                final long totalBytes = conn.getContentLengthLong();
-                long downloaded = 0L;
-                byte[] buffer = new byte[16384];
-
-                try (InputStream in = new BufferedInputStream(conn.getInputStream());
-                     FileOutputStream out = new FileOutputStream(partFile)) {
-                    int read;
-                    long lastUiUpdate = 0L;
-                    while ((read = in.read(buffer)) != -1) {
-                        if (cancelled.get()) {
-                            partFile.delete();
-                            return;
-                        }
-                        out.write(buffer, 0, read);
-                        downloaded += read;
-
-                        long now = System.currentTimeMillis();
-                        if (now - lastUiUpdate >= 100L) {
-                            lastUiUpdate = now;
-                            final long dCopy = downloaded;
-                            MAIN_HANDLER.post(() -> {
-                                if (cancelled.get() || activity.isFinishing()) return;
-                                if (totalBytes > 0) {
-                                    int pct = (int) Math.min(100L, (dCopy * 100L) / totalBytes);
-                                    progressBar.setIndeterminate(false);
-                                    progressBar.setProgress(pct);
-                                    statusText.setText(String.format(
-                                        Locale.US,
-                                        "%.1f / %.1f MB (%d%%)",
-                                        dCopy / 1048576.0,
-                                        totalBytes / 1048576.0,
-                                        pct
-                                    ));
-                                } else {
-                                    statusText.setText(String.format(
-                                        Locale.US,
-                                        "Downloaded %.1f MB...",
-                                        dCopy / 1048576.0
-                                    ));
-                                }
-                            });
-                        }
+            for (int attempt = 0; attempt < candidateUrls.length && !cancelled.get(); attempt++) {
+                String targetUrl = candidateUrls[attempt];
+                HttpURLConnection conn = null;
+                try {
+                    long existingBytes = partFile.exists() ? partFile.length() : 0L;
+                    if (attempt > 0) {
+                        final int retryNum = attempt;
+                        MAIN_HANDLER.post(() -> {
+                            if (!cancelled.get() && !activity.isFinishing()) {
+                                statusText.setText(retryNum >= 2
+                                    ? "Switching to backup CDN mirror..."
+                                    : "Reconnecting to download server...");
+                            }
+                        });
                     }
-                    out.flush();
-                }
 
-                if (cancelled.get()) {
-                    partFile.delete();
-                    return;
+                    conn = (HttpURLConnection) new URL(targetUrl).openConnection();
+                    activeConnRef.set(conn);
+                    conn.setInstanceFollowRedirects(true);
+                    conn.setConnectTimeout(10000);
+                    conn.setReadTimeout(18000);
+                    conn.setUseCaches(false);
+                    conn.setRequestProperty("Accept-Encoding", "identity");
+                    conn.setRequestProperty("Connection", "close");
+                    conn.setRequestProperty("User-Agent", "EuphonyAndroid/" + info.versionCode);
+                    if (existingBytes > 0L) {
+                        conn.setRequestProperty("Range", "bytes=" + existingBytes + "-");
+                    }
+                    conn.connect();
+
+                    int code = conn.getResponseCode();
+                    boolean isPartial = (code == HttpURLConnection.HTTP_PARTIAL);
+                    if (code != HttpURLConnection.HTTP_OK && !isPartial) {
+                        throw new RuntimeException("HTTP " + code);
+                    }
+
+                    long contentLen = conn.getContentLengthLong();
+                    if (isPartial) {
+                        if (expectedTotalBytes <= 0L && contentLen > 0L) {
+                            expectedTotalBytes = existingBytes + contentLen;
+                        }
+                    } else {
+                        existingBytes = 0L;
+                        expectedTotalBytes = contentLen;
+                    }
+
+                    final long totalBytesForUi = expectedTotalBytes;
+                    long downloaded = existingBytes;
+                    byte[] buffer = new byte[65536];
+
+                    try (InputStream in = new BufferedInputStream(conn.getInputStream(), 65536);
+                         FileOutputStream out = new FileOutputStream(partFile, isPartial)) {
+                        int read;
+                        long lastUiUpdate = 0L;
+                        while ((read = in.read(buffer)) != -1) {
+                            if (cancelled.get()) {
+                                partFile.delete();
+                                return;
+                            }
+                            out.write(buffer, 0, read);
+                            downloaded += read;
+
+                            long now = System.currentTimeMillis();
+                            if (now - lastUiUpdate >= 80L || (totalBytesForUi > 0L && downloaded >= totalBytesForUi)) {
+                                lastUiUpdate = now;
+                                final long dCopy = downloaded;
+                                MAIN_HANDLER.post(() -> {
+                                    if (cancelled.get() || activity.isFinishing()) return;
+                                    if (totalBytesForUi > 0L) {
+                                        int pct = (int) Math.min(100L, (dCopy * 100L) / totalBytesForUi);
+                                        progressBar.setIndeterminate(false);
+                                        progressBar.setProgress(pct);
+                                        statusText.setText(String.format(
+                                            Locale.US,
+                                            "%.1f / %.1f MB (%d%%)",
+                                            dCopy / 1048576.0,
+                                            totalBytesForUi / 1048576.0,
+                                            pct
+                                        ));
+                                    } else {
+                                        statusText.setText(String.format(
+                                            Locale.US,
+                                            "Downloaded %.1f MB...",
+                                            dCopy / 1048576.0
+                                        ));
+                                    }
+                                });
+                            }
+                        }
+                        out.flush();
+                    }
+
+                    if (cancelled.get()) {
+                        partFile.delete();
+                        return;
+                    }
+
+                    if (partFile.length() >= 100_000L && (expectedTotalBytes <= 0L || partFile.length() >= expectedTotalBytes)) {
+                        success = true;
+                        break;
+                    } else {
+                        throw new RuntimeException("Incomplete APK download");
+                    }
+                } catch (final Exception err) {
+                    if (cancelled.get()) {
+                        partFile.delete();
+                        return;
+                    }
+                    try {
+                        Thread.sleep(450L);
+                    } catch (InterruptedException ignored) {}
+                } finally {
+                    activeConnRef.compareAndSet(conn, null);
+                    if (conn != null) {
+                        try { conn.disconnect(); } catch (Exception ignored) {}
+                    }
+                }
+            }
+
+            if (cancelled.get()) {
+                partFile.delete();
+                return;
+            }
+
+            try {
+                if (!success) {
+                    throw new RuntimeException("All download attempts failed");
                 }
 
                 if (finalFile.exists()) finalFile.delete();
@@ -809,13 +923,12 @@ public final class AppUpdateManager {
                 MAIN_HANDLER.post(() -> {
                     isUiFlowActive = false;
                     if (!cancelled.get()) {
-                        statusText.setText("Download failed. Try again from euphony-portal.vercel.app.");
+                        statusText.setText("Download failed. Tap Open in Browser to download directly.");
                         progressBar.setIndeterminate(false);
                         cancelBtn.setText("Close");
+                        browserBtn.setVisibility(android.view.View.VISIBLE);
                     }
                 });
-            } finally {
-                if (conn != null) conn.disconnect();
             }
         });
     }
