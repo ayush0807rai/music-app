@@ -8441,7 +8441,7 @@ export default function App() {
           100% { opacity: 1; transform: translate3d(0, 0, 0); }
         }
 
-        .fade-enter { animation: fadeIn 0.28s ease-out forwards; will-change: opacity; }
+        .fade-enter { animation: fadeIn 0.28s ease-out forwards; }
         .fade-exit { animation: fadeOut 0.28s ease-out forwards; will-change: opacity; }
         .slide-up-enter { animation: slideUp 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards; will-change: transform; backface-visibility: hidden; }
         .slide-down-exit { animation: slideDown 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards; will-change: transform; backface-visibility: hidden; }
@@ -8672,9 +8672,11 @@ export default function App() {
           box-shadow: ${isDarkMode
             ? "inset 0 1px 1px rgba(255, 255, 255, 0.34), inset 0 -1px 1px rgba(255, 255, 255, 0.12), 0 8px 24px rgba(1, 8, 35, 0.34)"
             : "inset 0 1px 1px rgba(255, 255, 255, 0.65), inset 0 -1px 1px rgba(255, 255, 255, 0.28), 0 8px 24px rgba(24, 38, 48, 0.14)"} !important;
-          backdrop-filter: ${isDesktop ? "blur(16px) saturate(155%)" : "none"} !important;
-          -webkit-backdrop-filter: ${isDesktop ? "blur(16px) saturate(155%)" : "none"} !important;
-          transform: translateZ(0);
+          backdrop-filter: none !important;
+          -webkit-backdrop-filter: none !important;
+          contain: layout style !important;
+          isolation: auto !important;
+          transform: none !important;
         }
         @media (hover: hover) and (pointer: fine) {
           .song-stack-row:hover {
