@@ -24,7 +24,7 @@ import {
   Play, Pause, SkipBack, SkipForward, Volume2, VolumeX,
   Shuffle, Repeat, Repeat1, ArrowRight, Loader2, Plus, X, UploadCloud, Image as ImageIcon, Mic2, FolderPlus, Trash2, Clock, Home, ListMusic, LogOut, ChevronDown, RefreshCw, ListPlus, Moon, Sun, SlidersHorizontal, ArrowUpDown, Search, GripVertical, Heart, MoreVertical, User, Disc, Maximize2, Minimize2, Keyboard,
   History, Flame, BarChart2, Sparkles, Blend,
-  Share2, Radio, Users, Copy, Menu, ArrowLeft
+  Share2, Radio, Users, Copy, Menu
 } from "lucide-react";
 import { supabase } from "./supabase";
 import { Capacitor } from '@capacitor/core';
@@ -2085,32 +2085,6 @@ export default function App() {
     setSelectedMood(null);
     setShowStatsModal(false);
     setShowMobileMenu(false);
-  }, [viewedPlaylistId, selectedArtist, selectedAlbum]);
-
-  const handleMobileStepBack = useCallback(() => {
-    if (selectedAlbum !== null) {
-      setSelectedAlbum(null);
-      return;
-    }
-    if (selectedArtist !== null) {
-      setSelectedArtist(null);
-      return;
-    }
-    if (mobileNavStackRef.current.length > 0) {
-      const prevView = mobileNavStackRef.current.pop();
-      setViewedPlaylistId(prevView?.viewedPlaylistId ?? null);
-      setSelectedArtist(prevView?.selectedArtist ?? null);
-      setSelectedAlbum(prevView?.selectedAlbum ?? null);
-      setSearchQuery("");
-      setSelectedMood(null);
-      setShowStatsModal(false);
-      return;
-    }
-    if (viewedPlaylistId !== null) {
-      setViewedPlaylistId(null);
-      setSearchQuery("");
-      setSelectedMood(null);
-    }
   }, [viewedPlaylistId, selectedArtist, selectedAlbum]);
 
   const handleOpenStatsModal = useCallback(() => {
@@ -10905,68 +10879,42 @@ export default function App() {
 
           {/* MOBILE HOME HEADING & WRAPPED PILL (Playlists, Recent, Top, Stats live in mobile side drawer) */}
           {!isDesktop && viewedPlaylistId === null && !showStatsModal && !selectedArtist && !selectedAlbum && (
-            <>
-              <h2 style={{ margin: "0 0 14px 0", fontSize: "28px", fontWeight: "800", letterSpacing: "-0.6px", color: COLORS.primary, lineHeight: 1.15, flexShrink: 0 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "18px", flexShrink: 0, flexWrap: "wrap" }}>
+              <h2 style={{ margin: 0, fontSize: "28px", fontWeight: "800", letterSpacing: "-0.6px", color: COLORS.primary, lineHeight: 1.15 }}>
                 Home
               </h2>
               {wrappedEligibility.isWithinOfficialDates && (
-                <div style={{ display: "flex", gap: "8px", marginBottom: "22px", flexShrink: 0 }}>
-                  <button
-                    onClick={handleOpenWrapped}
-                    className="hover-effect pulse-animation"
-                    style={{
-                      background: "linear-gradient(135deg, #ff007f, #7928ca)",
-                      color: "#fff",
-                      border: "none",
-                      borderRadius: "20px",
-                      padding: "9px 18px",
-                      fontSize: "12px",
-                      fontWeight: "bold",
-                      cursor: "pointer",
-                      whiteSpace: "nowrap",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: "6px",
-                      boxShadow: "0 4px 14px rgba(255, 0, 127, 0.4)"
-                    }}
-                  >
-                    <Sparkles size={13} /> Wrapped
-                  </button>
-                </div>
+                <button
+                  onClick={handleOpenWrapped}
+                  className="hover-effect pulse-animation"
+                  style={{
+                    background: "linear-gradient(135deg, #ff007f, #7928ca)",
+                    color: "#fff",
+                    border: "none",
+                    borderRadius: "20px",
+                    padding: "7px 15px",
+                    fontSize: "12px",
+                    fontWeight: "bold",
+                    cursor: "pointer",
+                    whiteSpace: "nowrap",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "6px",
+                    boxShadow: "0 4px 14px rgba(255, 0, 127, 0.4)"
+                  }}
+                >
+                  <Sparkles size={13} /> Wrapped
+                </button>
               )}
-            </>
+            </div>
           )}
 
           <div key={viewedPlaylistId || 'global'} className="fade-enter" style={{ width: "100%" }}>
 
             {/* PLAYLIST HERO */}
             {viewedPlaylistId !== null && activePlaylistObj && (
-              <div style={{ position: "relative", background: `linear-gradient(180deg, ${COLORS.heroTop} 0%, ${COLORS.bgPanel} 100%)`, padding: isDesktop ? (isWideDesktop ? "40px 32px" : "24px 20px") : "24px", borderRadius: "12px", marginBottom: isWideDesktop ? "32px" : "20px", display: "flex", alignItems: isDesktop ? "flex-end" : "center", flexDirection: isDesktop ? "row" : "column", gap: isWideDesktop ? "24px" : "16px", border: `1px solid ${COLORS.border}` }}>
-                {!isDesktop && (
-                  <button
-                    onClick={handleMobileStepBack}
-                    aria-label="Go back"
-                    className="hover-effect"
-                    style={{
-                      position: "absolute",
-                      top: "14px",
-                      left: "14px",
-                      width: "34px",
-                      height: "34px",
-                      borderRadius: "50%",
-                      border: `1px solid ${COLORS.border}`,
-                      background: isDarkMode ? "rgba(18, 26, 47, 0.55)" : "rgba(255, 255, 255, 0.65)",
-                      color: COLORS.primary,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      cursor: "pointer"
-                    }}
-                  >
-                    <ArrowLeft size={18} />
-                  </button>
-                )}
+              <div style={{ background: `linear-gradient(180deg, ${COLORS.heroTop} 0%, ${COLORS.bgPanel} 100%)`, padding: isDesktop ? (isWideDesktop ? "40px 32px" : "24px 20px") : "24px", borderRadius: "12px", marginBottom: isWideDesktop ? "32px" : "20px", display: "flex", alignItems: isDesktop ? "flex-end" : "center", flexDirection: isDesktop ? "row" : "column", gap: isWideDesktop ? "24px" : "16px", border: `1px solid ${COLORS.border}` }}>
                 {renderPlaylistCover()}
                 <div style={{ flex: 1, minWidth: 0, textAlign: isDesktop ? "left" : "center" }}>
                   {!activePlaylistObj?.isSmart && (
