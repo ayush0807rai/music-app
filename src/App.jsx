@@ -237,13 +237,15 @@ const SwipeableBottomSheet = ({ children, onClose, className, style }) => {
 const SWIPE_LEFT_TRAY_WIDTH = 204;
 const SWIPE_RIGHT_QUEUE_THRESHOLD = -72;
 
-const SwipeableTrack = React.memo(({ track, onAddQueue, onAddToPlaylist, onToggleLike, isLiked = false, children, baseColor, actionColor, iconColor, className = "" }) => {
+const SwipeableTrack = React.memo(({ track, onAddQueue, onAddToPlaylist, onToggleLike, isLiked = false, isDarkMode = true, children, baseColor, actionColor, iconColor, className = "" }) => {
   const instanceIdRef = useRef(`sw-${Math.random().toString(36).slice(2)}`);
   const containerRef = useRef(null);
   const trackRef = useRef(null);
   const leftTrayRef = useRef(null);
   const rightActionRef = useRef(null);
   const rightContentRef = useRef(null);
+  const isDarkRef = useRef(isDarkMode);
+  isDarkRef.current = isDarkMode;
   const startX = useRef(0);
   const startY = useRef(0);
   const baseTranslate = useRef(0);
@@ -257,19 +259,26 @@ const SwipeableTrack = React.memo(({ track, onAddQueue, onAddToPlaylist, onToggl
   const cleanupDragListenersRef = useRef(null);
 
   const applyVisuals = useCallback((translate, animate = false) => {
+    const dark = isDarkRef.current;
     if (trackRef.current) {
       trackRef.current.style.transition = animate ? 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
       trackRef.current.style.transform = `translateX(${translate}px)`;
     }
     if (leftTrayRef.current) {
-      leftTrayRef.current.style.transition = animate ? 'opacity 0.2s ease' : 'none';
-      leftTrayRef.current.style.opacity = translate > 6 ? '1' : '0';
+      const leftHiddenRight = Math.max(0, SWIPE_LEFT_TRAY_WIDTH - Math.max(0, translate));
+      leftTrayRef.current.style.transition = animate ? 'clip-path 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease' : 'none';
+      leftTrayRef.current.style.clipPath = `inset(0 ${leftHiddenRight}px 0 0)`;
+      leftTrayRef.current.style.opacity = translate > 2 ? '1' : '0';
     }
     if (rightActionRef.current) {
-      rightActionRef.current.style.transition = animate ? 'opacity 0.2s ease, background-color 0.18s ease' : 'background-color 0.18s ease';
-      rightActionRef.current.style.opacity = translate < -6 ? '1' : '0';
+      const rightRevealed = Math.max(0, -translate);
+      rightActionRef.current.style.transition = animate ? 'clip-path 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, background 0.18s ease' : 'background 0.18s ease';
+      rightActionRef.current.style.clipPath = `inset(0 0 0 calc(100% - ${rightRevealed}px))`;
+      rightActionRef.current.style.opacity = translate < -2 ? '1' : '0';
       const committed = translate <= SWIPE_RIGHT_QUEUE_THRESHOLD;
-      rightActionRef.current.style.backgroundColor = committed ? '#1DB954' : '#15803D';
+      rightActionRef.current.style.background = dark
+        ? (committed ? 'linear-gradient(135deg, rgba(25, 81, 252, 0.92), rgba(11, 44, 177, 0.96))' : 'rgba(11, 44, 177, 0.72)')
+        : (committed ? 'linear-gradient(135deg, rgba(26, 43, 76, 0.96), rgba(35, 59, 110, 0.94))' : 'rgba(26, 43, 76, 0.74)');
       if (rightContentRef.current) {
         rightContentRef.current.style.transform = committed ? 'scale(1.06)' : 'scale(1)';
       }
@@ -452,7 +461,7 @@ const SwipeableTrack = React.memo(({ track, onAddQueue, onAddToPlaylist, onToggl
         position: 'relative',
         overflow: 'hidden',
         touchAction: 'pan-y',
-        borderRadius: '12px',
+        borderRadius: '18px',
         WebkitUserSelect: 'none',
         userSelect: 'none'
       }}
@@ -490,9 +499,13 @@ const SwipeableTrack = React.memo(({ track, onAddQueue, onAddToPlaylist, onToggl
           gridTemplateColumns: 'repeat(3, 1fr)',
           zIndex: 0,
           opacity: 0,
+          clipPath: `inset(0 ${SWIPE_LEFT_TRAY_WIDTH}px 0 0)`,
           pointerEvents: isLeftOpen ? 'auto' : 'none',
-          borderRadius: '12px 0 0 12px',
-          overflow: 'hidden'
+          borderRadius: '18px 0 0 18px',
+          overflow: 'hidden',
+          border: isDarkMode ? '1px solid rgba(255, 255, 255, 0.22)' : '1px solid rgba(26, 43, 76, 0.14)',
+          borderRight: 'none',
+          boxShadow: isDarkMode ? 'inset 0 1px 0 rgba(255, 255, 255, 0.3)' : 'inset 0 1px 0 rgba(255, 255, 255, 0.7)'
         }}
       >
         <button
@@ -507,9 +520,12 @@ const SwipeableTrack = React.memo(({ track, onAddQueue, onAddToPlaylist, onToggl
             }
           }}
           style={{
-            background: '#16A34A',
+            background: isDarkMode
+              ? 'linear-gradient(180deg, rgba(25, 81, 252, 0.52) 0%, rgba(11, 44, 177, 0.74) 100%)'
+              : 'linear-gradient(180deg, rgba(26, 43, 76, 0.92) 0%, rgba(18, 32, 60, 0.96) 100%)',
             border: 'none',
-            color: '#FFFFFF',
+            borderRight: isDarkMode ? '1px solid rgba(190, 225, 255, 0.2)' : '1px solid rgba(255, 255, 255, 0.16)',
+            color: '#F3F0E6',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -534,9 +550,12 @@ const SwipeableTrack = React.memo(({ track, onAddQueue, onAddToPlaylist, onToggl
             onAddToPlaylist?.(track, e);
           }}
           style={{
-            background: '#EA580C',
+            background: isDarkMode
+              ? 'linear-gradient(180deg, rgba(16, 56, 185, 0.62) 0%, rgba(5, 29, 108, 0.84) 100%)'
+              : 'linear-gradient(180deg, rgba(38, 60, 102, 0.9) 0%, rgba(26, 43, 76, 0.95) 100%)',
             border: 'none',
-            color: '#FFFFFF',
+            borderRight: isDarkMode ? '1px solid rgba(190, 225, 255, 0.2)' : '1px solid rgba(255, 255, 255, 0.16)',
+            color: '#F3F0E6',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -564,9 +583,15 @@ const SwipeableTrack = React.memo(({ track, onAddQueue, onAddToPlaylist, onToggl
             }
           }}
           style={{
-            background: isLiked ? '#FA243C' : '#F8FAFC',
+            background: isDarkMode
+              ? (isLiked
+                  ? 'linear-gradient(180deg, rgba(56, 130, 255, 0.72) 0%, rgba(25, 81, 252, 0.88) 100%)'
+                  : 'linear-gradient(180deg, rgba(11, 44, 177, 0.52) 0%, rgba(3, 25, 91, 0.82) 100%)')
+              : (isLiked
+                  ? 'linear-gradient(180deg, rgba(26, 43, 76, 0.98) 0%, rgba(16, 28, 54, 1) 100%)'
+                  : 'linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(235, 230, 218, 0.92) 100%)'),
             border: 'none',
-            color: isLiked ? '#FFFFFF' : '#0F172A',
+            color: isDarkMode ? '#F3F0E6' : (isLiked ? '#F3F0E6' : '#1A2B4C'),
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -578,7 +603,7 @@ const SwipeableTrack = React.memo(({ track, onAddQueue, onAddToPlaylist, onToggl
             fontWeight: '700'
           }}
         >
-          <Heart size={18} fill={isLiked ? '#FFFFFF' : '#FA243C'} color={isLiked ? '#FFFFFF' : '#FA243C'} style={{ pointerEvents: 'none' }} />
+          <Heart size={18} fill={isLiked ? '#F3F0E6' : 'none'} color={isDarkMode ? '#F3F0E6' : (isLiked ? '#F3F0E6' : '#1A2B4C')} style={{ pointerEvents: 'none' }} />
           <span>{isLiked ? 'Liked' : 'Like'}</span>
         </button>
       </div>
@@ -589,15 +614,17 @@ const SwipeableTrack = React.memo(({ track, onAddQueue, onAddToPlaylist, onToggl
         style={{
           position: 'absolute',
           inset: 0,
-          backgroundColor: '#15803D',
+          background: isDarkMode ? 'rgba(11, 44, 177, 0.72)' : 'rgba(26, 43, 76, 0.74)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'flex-end',
           paddingRight: '22px',
           zIndex: 0,
-          borderRadius: '12px',
+          borderRadius: '18px',
           opacity: 0,
-          pointerEvents: 'none'
+          clipPath: 'inset(0 0 0 100%)',
+          pointerEvents: 'none',
+          border: isDarkMode ? '1px solid rgba(255, 255, 255, 0.22)' : '1px solid rgba(26, 43, 76, 0.14)'
         }}
       >
         <div
@@ -608,7 +635,7 @@ const SwipeableTrack = React.memo(({ track, onAddQueue, onAddToPlaylist, onToggl
             alignItems: 'center',
             justifyContent: 'center',
             gap: '3px',
-            color: '#FFFFFF',
+            color: '#F3F0E6',
             transition: 'transform 0.16s ease'
           }}
         >
@@ -617,7 +644,7 @@ const SwipeableTrack = React.memo(({ track, onAddQueue, onAddToPlaylist, onToggl
         </div>
       </div>
 
-      <div ref={trackRef} style={{ position: 'relative', zIndex: 1, backgroundColor: baseColor || 'transparent', borderRadius: '12px', willChange: 'transform', touchAction: 'pan-y' }}>
+      <div ref={trackRef} style={{ position: 'relative', zIndex: 1, backgroundColor: 'transparent', borderRadius: '18px', willChange: 'transform', touchAction: 'pan-y' }}>
         {children}
       </div>
     </div>
@@ -8590,27 +8617,41 @@ export default function App() {
         
         .song-stack-row {
           touch-action: pan-y;
-          background: ${isDarkMode ? "linear-gradient(180deg, rgba(25, 81, 252, 0.42) 0%, rgba(11, 44, 177, 0.56) 24%, rgba(3, 25, 91, 0.92) 100%)" : "rgba(0, 0, 0, 0.12)"} !important;
-          border: 1px solid ${isDarkMode ? "rgba(100, 165, 255, 0.34)" : "rgba(255, 255, 255, 0.5)"} !important;
-          border-top: 1px solid ${isDarkMode ? "rgba(195, 228, 255, 0.68)" : "rgba(255, 255, 255, 0.9)"} !important;
-          box-shadow: ${isDarkMode ? "inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(2, 10, 40, 0.5), 0 6px 18px rgba(1, 10, 42, 0.42)" : "0 8px 24px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.4)"} !important;
-          backdrop-filter: none !important;
-          -webkit-backdrop-filter: none !important;
+          border-radius: 18px !important;
+          background: ${isDarkMode
+            ? "radial-gradient(ellipse 46% 110% at 84% 8%, rgba(255, 255, 255, 0.24) 0%, rgba(165, 215, 255, 0.08) 44%, transparent 74%), radial-gradient(ellipse 38% 90% at 14% 94%, rgba(255, 255, 255, 0.13) 0%, transparent 70%), linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(120, 175, 255, 0.06) 38%, rgba(11, 44, 177, 0.09) 70%, rgba(255, 255, 255, 0.11) 100%)"
+            : "radial-gradient(ellipse 46% 110% at 84% 8%, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.36) 44%, transparent 74%), radial-gradient(ellipse 38% 90% at 14% 94%, rgba(255, 255, 255, 0.56) 0%, transparent 70%), linear-gradient(135deg, rgba(255, 255, 255, 0.68) 0%, rgba(243, 240, 230, 0.34) 48%, rgba(255, 255, 255, 0.62) 100%)"} !important;
+          border: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.22)" : "rgba(255, 255, 255, 0.84)"} !important;
+          border-top: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.54)" : "rgba(255, 255, 255, 1)"} !important;
+          border-bottom: 1px solid ${isDarkMode ? "rgba(170, 215, 255, 0.26)" : "rgba(26, 43, 76, 0.12)"} !important;
+          box-shadow: ${isDarkMode
+            ? "inset 0 1px 1px rgba(255, 255, 255, 0.34), inset 0 -1px 1px rgba(255, 255, 255, 0.12), 0 8px 24px rgba(1, 8, 35, 0.34)"
+            : "inset 0 1px 2px rgba(255, 255, 255, 0.96), inset 0 -1px 1px rgba(26, 43, 76, 0.06), 0 6px 20px rgba(26, 43, 76, 0.08)"} !important;
+          backdrop-filter: ${isDesktop ? "blur(16px) saturate(155%)" : "none"} !important;
+          -webkit-backdrop-filter: ${isDesktop ? "blur(16px) saturate(155%)" : "none"} !important;
           transform: translateZ(0);
         }
         @media (hover: hover) and (pointer: fine) {
           .song-stack-row:hover {
-            background: ${isDarkMode ? "linear-gradient(180deg, rgba(25, 81, 252, 0.62) 0%, rgba(11, 44, 177, 0.72) 28%, rgba(3, 25, 91, 0.96) 100%)" : "rgba(0, 0, 0, 0.16)"} !important;
-            border: 1px solid ${isDarkMode ? "rgba(130, 195, 255, 0.52)" : "rgba(255, 255, 255, 0.6)"} !important;
-            border-top: 1px solid ${isDarkMode ? "rgba(225, 244, 255, 0.85)" : "rgba(255, 255, 255, 1)"} !important;
-            box-shadow: ${isDarkMode ? "inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 8px 24px rgba(11, 44, 177, 0.48)" : "0 10px 28px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.6)"} !important;
+            background: ${isDarkMode
+              ? "radial-gradient(ellipse 48% 115% at 84% 8%, rgba(255, 255, 255, 0.32) 0%, rgba(180, 225, 255, 0.12) 45%, transparent 75%), radial-gradient(ellipse 38% 90% at 14% 94%, rgba(255, 255, 255, 0.18) 0%, transparent 70%), linear-gradient(135deg, rgba(255, 255, 255, 0.17) 0%, rgba(135, 195, 255, 0.1) 40%, rgba(25, 81, 252, 0.14) 72%, rgba(255, 255, 255, 0.15) 100%)"
+              : "radial-gradient(ellipse 48% 115% at 84% 8%, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.45) 45%, transparent 75%), radial-gradient(ellipse 38% 90% at 14% 94%, rgba(255, 255, 255, 0.65) 0%, transparent 70%), linear-gradient(135deg, rgba(255, 255, 255, 0.78) 0%, rgba(243, 240, 230, 0.45) 48%, rgba(255, 255, 255, 0.72) 100%)"} !important;
+            border: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.36)" : "rgba(255, 255, 255, 0.94)"} !important;
+            border-top: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.75)" : "rgba(255, 255, 255, 1)"} !important;
+            box-shadow: ${isDarkMode
+              ? "inset 0 1px 1px rgba(255, 255, 255, 0.45), inset 0 -1px 1px rgba(255, 255, 255, 0.18), 0 10px 28px rgba(11, 44, 177, 0.4)"
+              : "inset 0 1px 2px rgba(255, 255, 255, 1), inset 0 -1px 1px rgba(26, 43, 76, 0.08), 0 8px 24px rgba(26, 43, 76, 0.12)"} !important;
           }
         }
         .song-stack-row.active {
-          background: ${isDarkMode ? "linear-gradient(180deg, rgba(56, 130, 255, 0.55) 0%, rgba(25, 81, 252, 0.68) 22%, rgba(11, 44, 177, 0.86) 58%, rgba(3, 25, 91, 0.98) 100%)" : "rgba(0, 0, 0, 0.22)"} !important;
-          border: 1px solid ${isDarkMode ? "rgba(145, 205, 255, 0.6)" : "rgba(255, 255, 255, 0.8)"} !important;
-          border-top: 1px solid ${isDarkMode ? "rgba(235, 246, 255, 0.92)" : "rgba(255, 255, 255, 1)"} !important;
-          box-shadow: ${isDarkMode ? "inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 8px 26px rgba(25, 81, 252, 0.42)" : "0 8px 24px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.8)"} !important;
+          background: ${isDarkMode
+            ? "radial-gradient(ellipse 50% 120% at 84% 8%, rgba(255, 255, 255, 0.36) 0%, rgba(185, 228, 255, 0.16) 46%, transparent 76%), radial-gradient(ellipse 40% 95% at 14% 94%, rgba(255, 255, 255, 0.22) 0%, transparent 72%), linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, rgba(56, 130, 255, 0.2) 38%, rgba(25, 81, 252, 0.26) 72%, rgba(255, 255, 255, 0.18) 100%)"
+            : "radial-gradient(ellipse 50% 120% at 84% 8%, rgba(255, 255, 255, 1) 0%, rgba(255, 255, 255, 0.56) 46%, transparent 76%), radial-gradient(ellipse 40% 95% at 14% 94%, rgba(255, 255, 255, 0.72) 0%, transparent 72%), linear-gradient(135deg, rgba(255, 255, 255, 0.88) 0%, rgba(235, 240, 252, 0.62) 48%, rgba(255, 255, 255, 0.82) 100%)"} !important;
+          border: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.48)" : "rgba(26, 43, 76, 0.24)"} !important;
+          border-top: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.88)" : "rgba(255, 255, 255, 1)"} !important;
+          box-shadow: ${isDarkMode
+            ? "inset 0 1px 2px rgba(255, 255, 255, 0.52), inset 0 -1px 1px rgba(255, 255, 255, 0.22), 0 10px 30px rgba(25, 81, 252, 0.4)"
+            : "inset 0 1px 2px rgba(255, 255, 255, 1), inset 0 -1px 1px rgba(26, 43, 76, 0.1), 0 8px 26px rgba(26, 43, 76, 0.14)"} !important;
         }
       `}</style>
 
@@ -10570,7 +10611,7 @@ export default function App() {
       )}
 
       {/* TOP HEADER */}
-      <div style={{ height: "calc(64px + max(env(safe-area-inset-top, 0px), var(--native-safe-top, 0px)))", paddingTop: "max(env(safe-area-inset-top, 0px), var(--native-safe-top, 0px))", flexShrink: 0, background: isDarkMode ? "linear-gradient(180deg, rgba(11, 44, 177, 0.42) 0%, #03195B 72%, #02103A 100%)" : COLORS.bgBase, borderBottom: isDarkMode ? "1px solid rgba(110, 175, 255, 0.16)" : "none", boxShadow: isDarkMode ? "inset 0 1px 0 rgba(255, 255, 255, 0.14)" : "none", display: "flex", justifyContent: "space-between", alignItems: "center", paddingLeft: isDesktop ? (isWideDesktop ? "24px" : "14px") : "12px", paddingRight: isDesktop ? (isWideDesktop ? "24px" : "14px") : "12px", zIndex: 10 }}>
+      <div style={{ height: "calc(64px + max(env(safe-area-inset-top, 0px), var(--native-safe-top, 0px)))", paddingTop: "max(env(safe-area-inset-top, 0px), var(--native-safe-top, 0px))", flexShrink: 0, background: COLORS.bgBase, display: "flex", justifyContent: "space-between", alignItems: "center", paddingLeft: isDesktop ? (isWideDesktop ? "24px" : "14px") : "12px", paddingRight: isDesktop ? (isWideDesktop ? "24px" : "14px") : "12px", zIndex: 10 }}>
         <button
           onClick={() => fetchAllData(true)}
           disabled={isRefreshing}
@@ -11270,7 +11311,7 @@ export default function App() {
                       <span style={{ textAlign: "right" }}><Clock size={16} /></span>
                     </div>
 
-                    <div style={{ display: "flex", flexDirection: "column", gap: "4px", marginTop: "12px" }}>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginTop: "12px" }}>
                       {displayedSongs.map((track, index) => {
                         const isSelected = currentTrack?.id === track.id;
                         const isRowLiked = Boolean(likedPlaylist?.playlist_songs?.some(ps => ps.song_id === track.id));
@@ -11282,7 +11323,8 @@ export default function App() {
                             onAddToPlaylist={(t) => { openedFromTrackOptionsRef.current = false; setSongForPlaylistModal(t); }}
                             onToggleLike={handleToggleLike}
                             isLiked={isRowLiked}
-                            baseColor={COLORS.bgPanel}
+                            isDarkMode={isDarkMode}
+                            baseColor="transparent"
                             actionColor={COLORS.primary}
                             iconColor={COLORS.bgBase}
                             className={index >= 10 ? "song-row-deferred" : ""}
@@ -11594,7 +11636,7 @@ export default function App() {
                   </div>
                 )}
 
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                   {displayedSongs.length > 0 ? displayedSongs.map((track, index) => {
                     const isSelected = currentTrack?.id === track.id;
                     const isRowLiked = Boolean(likedPlaylist?.playlist_songs?.some(ps => ps.song_id === track.id));
@@ -11606,7 +11648,8 @@ export default function App() {
                         onAddToPlaylist={(t) => { openedFromTrackOptionsRef.current = false; setSongForPlaylistModal(t); }}
                         onToggleLike={handleToggleLike}
                         isLiked={isRowLiked}
-                        baseColor={COLORS.bgPanel}
+                        isDarkMode={isDarkMode}
+                        baseColor="transparent"
                         actionColor={COLORS.primary}
                         iconColor={COLORS.bgBase}
                         className={index >= 10 ? "song-row-deferred" : ""}
