@@ -278,7 +278,7 @@ const SwipeableTrack = React.memo(({ track, onAddQueue, onAddToPlaylist, onToggl
       const committed = translate <= SWIPE_RIGHT_QUEUE_THRESHOLD;
       rightActionRef.current.style.background = dark
         ? (committed ? 'linear-gradient(135deg, rgba(25, 81, 252, 0.92), rgba(11, 44, 177, 0.96))' : 'rgba(11, 44, 177, 0.72)')
-        : (committed ? 'linear-gradient(135deg, rgba(26, 43, 76, 0.96), rgba(35, 59, 110, 0.94))' : 'rgba(26, 43, 76, 0.74)');
+        : (committed ? 'linear-gradient(135deg, rgba(76, 95, 108, 0.96), rgba(54, 72, 84, 0.98))' : 'rgba(112, 130, 142, 0.82)');
       if (rightContentRef.current) {
         rightContentRef.current.style.transform = committed ? 'scale(1.06)' : 'scale(1)';
       }
@@ -522,10 +522,10 @@ const SwipeableTrack = React.memo(({ track, onAddQueue, onAddToPlaylist, onToggl
           style={{
             background: isDarkMode
               ? 'linear-gradient(180deg, rgba(25, 81, 252, 0.52) 0%, rgba(11, 44, 177, 0.74) 100%)'
-              : 'linear-gradient(180deg, rgba(26, 43, 76, 0.92) 0%, rgba(18, 32, 60, 0.96) 100%)',
+              : 'linear-gradient(180deg, rgba(116, 136, 148, 0.88) 0%, rgba(92, 112, 124, 0.96) 100%)',
             border: 'none',
-            borderRight: isDarkMode ? '1px solid rgba(190, 225, 255, 0.2)' : '1px solid rgba(255, 255, 255, 0.16)',
-            color: '#F3F0E6',
+            borderRight: isDarkMode ? '1px solid rgba(190, 225, 255, 0.2)' : '1px solid rgba(255, 255, 255, 0.28)',
+            color: '#F8FAFC',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -552,10 +552,10 @@ const SwipeableTrack = React.memo(({ track, onAddQueue, onAddToPlaylist, onToggl
           style={{
             background: isDarkMode
               ? 'linear-gradient(180deg, rgba(16, 56, 185, 0.62) 0%, rgba(5, 29, 108, 0.84) 100%)'
-              : 'linear-gradient(180deg, rgba(38, 60, 102, 0.9) 0%, rgba(26, 43, 76, 0.95) 100%)',
+              : 'linear-gradient(180deg, rgba(100, 120, 133, 0.9) 0%, rgba(76, 95, 108, 0.96) 100%)',
             border: 'none',
-            borderRight: isDarkMode ? '1px solid rgba(190, 225, 255, 0.2)' : '1px solid rgba(255, 255, 255, 0.16)',
-            color: '#F3F0E6',
+            borderRight: isDarkMode ? '1px solid rgba(190, 225, 255, 0.2)' : '1px solid rgba(255, 255, 255, 0.28)',
+            color: '#F8FAFC',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -588,10 +588,10 @@ const SwipeableTrack = React.memo(({ track, onAddQueue, onAddToPlaylist, onToggl
                   ? 'linear-gradient(180deg, rgba(56, 130, 255, 0.72) 0%, rgba(25, 81, 252, 0.88) 100%)'
                   : 'linear-gradient(180deg, rgba(11, 44, 177, 0.52) 0%, rgba(3, 25, 91, 0.82) 100%)')
               : (isLiked
-                  ? 'linear-gradient(180deg, rgba(26, 43, 76, 0.98) 0%, rgba(16, 28, 54, 1) 100%)'
-                  : 'linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(235, 230, 218, 0.92) 100%)'),
+                  ? 'linear-gradient(180deg, rgba(65, 84, 98, 0.96) 0%, rgba(44, 62, 74, 1) 100%)'
+                  : 'linear-gradient(180deg, rgba(212, 223, 229, 0.88) 0%, rgba(182, 196, 204, 0.94) 100%)'),
             border: 'none',
-            color: isDarkMode ? '#F3F0E6' : (isLiked ? '#F3F0E6' : '#1A2B4C'),
+            color: isDarkMode ? '#F3F0E6' : (isLiked ? '#F8FAFC' : '#0E1D2F'),
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -603,7 +603,7 @@ const SwipeableTrack = React.memo(({ track, onAddQueue, onAddToPlaylist, onToggl
             fontWeight: '700'
           }}
         >
-          <Heart size={18} fill={isLiked ? '#F3F0E6' : 'none'} color={isDarkMode ? '#F3F0E6' : (isLiked ? '#F3F0E6' : '#1A2B4C')} style={{ pointerEvents: 'none' }} />
+          <Heart size={18} fill={isLiked ? (isDarkMode ? '#F3F0E6' : '#F8FAFC') : 'none'} color={isDarkMode ? '#F3F0E6' : (isLiked ? '#F8FAFC' : '#0E1D2F')} style={{ pointerEvents: 'none' }} />
           <span>{isLiked ? 'Liked' : 'Like'}</span>
         </button>
       </div>
@@ -861,7 +861,7 @@ export default function App() {
     localStorage.setItem("euphony_dark_mode", isDarkMode);
 
     const applyThemeToSystem = async () => {
-      const bgColor = isDarkMode ? "#03195B" : "#F3F0E6";
+      const bgColor = isDarkMode ? "#03195B" : "#96A7B1";
 
       // 1. Update HTML meta theme-color for web browsers & PWA
       try {
@@ -925,19 +925,19 @@ export default function App() {
     heroTop: "#0B2CB1",
     imageBg: "rgba(255, 255, 255, 0.1)"
   } : {
-    bgBase: "#F3F0E6",
-    bgPanel: "#FAFAF7",
-    primary: "#1A2B4C",
-    textMain: "#1A2B4C",
-    textMuted: "#64748B",
-    border: "rgba(26, 43, 76, 0.12)",
-    hover: "rgba(26, 43, 76, 0.06)",
-    spotifyGreen: "#1DB954",
-    invertedMuted: "rgba(243, 240, 230, 0.4)",
-    invertedShadow: "rgba(243, 240, 230, 0.6)",
-    invertedShadowStrong: "rgba(243, 240, 230, 0.8)",
-    heroTop: "#E2D9C5",
-    imageBg: "#EAE2CF"
+    bgBase: "#8D9FA9",
+    bgPanel: "#9BAAB4",
+    primary: "#0E1D2F",
+    textMain: "#0E1D2F",
+    textMuted: "rgba(14, 29, 47, 0.72)",
+    border: "rgba(255, 255, 255, 0.42)",
+    hover: "rgba(255, 255, 255, 0.2)",
+    spotifyGreen: "#0E6B38",
+    invertedMuted: "rgba(141, 159, 169, 0.45)",
+    invertedShadow: "rgba(141, 159, 169, 0.65)",
+    invertedShadowStrong: "rgba(126, 145, 157, 0.85)",
+    heroTop: "#B7C5CD",
+    imageBg: "rgba(255, 255, 255, 0.28)"
   };
 
   const [windowWidth, setWindowWidth] = useState(typeof window !== "undefined" ? window.innerWidth : 1200);
@@ -8559,34 +8559,34 @@ export default function App() {
         .loop-audio-fix { pointer-events: none; }
         
         .glass-panel {
-          background: ${isDarkMode ? "linear-gradient(180deg, rgba(25, 81, 252, 0.22) 0%, rgba(11, 44, 177, 0.34) 35%, rgba(3, 25, 91, 0.92) 100%)" : "rgba(0, 0, 0, 0.12)"};
+          background: ${isDarkMode ? "linear-gradient(180deg, rgba(25, 81, 252, 0.22) 0%, rgba(11, 44, 177, 0.34) 35%, rgba(3, 25, 91, 0.92) 100%)" : "linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.14) 52%, rgba(255, 255, 255, 0.22) 100%)"};
           backdrop-filter: blur(24px) saturate(200%);
           -webkit-backdrop-filter: blur(24px) saturate(200%);
-          border: 1px solid ${isDarkMode ? "rgba(110, 175, 255, 0.28)" : "rgba(255, 255, 255, 0.5)"};
-          border-top: 1px solid ${isDarkMode ? "rgba(190, 225, 255, 0.52)" : "rgba(255, 255, 255, 0.9)"};
+          border: 1px solid ${isDarkMode ? "rgba(110, 175, 255, 0.28)" : "rgba(255, 255, 255, 0.52)"};
+          border-top: 1px solid ${isDarkMode ? "rgba(190, 225, 255, 0.52)" : "rgba(255, 255, 255, 0.88)"};
           border-radius: 16px;
-          box-shadow: ${isDarkMode ? "0 12px 40px rgba(1, 8, 35, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.22)" : "0 10px 40px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.6)"};
+          box-shadow: ${isDarkMode ? "0 12px 40px rgba(1, 8, 35, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.22)" : "0 10px 40px rgba(24, 38, 48, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.65)"};
         }
         
         .glass-row {
           -webkit-touch-callout: none;
           -webkit-user-select: none;
           user-select: none;
-          background: ${isDarkMode ? "linear-gradient(180deg, rgba(25, 81, 252, 0.28) 0%, rgba(11, 44, 177, 0.44) 40%, rgba(3, 25, 91, 0.9) 100%)" : "rgba(0, 0, 0, 0.12)"};
-          border: 1px solid ${isDarkMode ? "rgba(100, 165, 255, 0.26)" : "rgba(255, 255, 255, 0.5)"};
-          border-top: 1px solid ${isDarkMode ? "rgba(180, 220, 255, 0.48)" : "rgba(255, 255, 255, 0.9)"};
+          background: ${isDarkMode ? "linear-gradient(180deg, rgba(25, 81, 252, 0.28) 0%, rgba(11, 44, 177, 0.44) 40%, rgba(3, 25, 91, 0.9) 100%)" : "linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.12) 52%, rgba(255, 255, 255, 0.2) 100%)"};
+          border: 1px solid ${isDarkMode ? "rgba(100, 165, 255, 0.26)" : "rgba(255, 255, 255, 0.45)"};
+          border-top: 1px solid ${isDarkMode ? "rgba(180, 220, 255, 0.48)" : "rgba(255, 255, 255, 0.82)"};
           border-radius: 12px;
-          box-shadow: ${isDarkMode ? "0 4px 14px rgba(1, 8, 35, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.18)" : "0 8px 24px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.4)"};
+          box-shadow: ${isDarkMode ? "0 4px 14px rgba(1, 8, 35, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.18)" : "0 8px 24px rgba(24, 38, 48, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.55)"};
           transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
           contain: paint;
           isolation: isolate;
         }
         @media (hover: hover) and (pointer: fine) {
           .glass-row:hover {
-            background: ${isDarkMode ? "linear-gradient(180deg, rgba(25, 81, 252, 0.46) 0%, rgba(11, 44, 177, 0.62) 40%, rgba(3, 25, 91, 0.95) 100%)" : "rgba(0, 0, 0, 0.16)"};
-            border: 1px solid ${isDarkMode ? "rgba(130, 195, 255, 0.45)" : "rgba(255, 255, 255, 0.6)"};
-            border-top: 1px solid ${isDarkMode ? "rgba(215, 238, 255, 0.72)" : "rgba(255, 255, 255, 1)"};
-            box-shadow: ${isDarkMode ? "0 6px 18px rgba(1, 10, 42, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.28)" : "0 10px 28px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.6)"};
+            background: ${isDarkMode ? "linear-gradient(180deg, rgba(25, 81, 252, 0.46) 0%, rgba(11, 44, 177, 0.62) 40%, rgba(3, 25, 91, 0.95) 100%)" : "linear-gradient(180deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.18) 52%, rgba(255, 255, 255, 0.28) 100%)"};
+            border: 1px solid ${isDarkMode ? "rgba(130, 195, 255, 0.45)" : "rgba(255, 255, 255, 0.62)"};
+            border-top: 1px solid ${isDarkMode ? "rgba(215, 238, 255, 0.72)" : "rgba(255, 255, 255, 0.96)"};
+            box-shadow: ${isDarkMode ? "0 6px 18px rgba(1, 10, 42, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.28)" : "0 10px 28px rgba(24, 38, 48, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.7)"};
           }
         }
         .glass-btn-primary {
@@ -8620,13 +8620,13 @@ export default function App() {
           border-radius: 18px !important;
           background: ${isDarkMode
             ? "radial-gradient(ellipse 46% 110% at 84% 8%, rgba(255, 255, 255, 0.24) 0%, rgba(165, 215, 255, 0.08) 44%, transparent 74%), radial-gradient(ellipse 38% 90% at 14% 94%, rgba(255, 255, 255, 0.13) 0%, transparent 70%), linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(120, 175, 255, 0.06) 38%, rgba(11, 44, 177, 0.09) 70%, rgba(255, 255, 255, 0.11) 100%)"
-            : "radial-gradient(ellipse 46% 110% at 84% 8%, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.36) 44%, transparent 74%), radial-gradient(ellipse 38% 90% at 14% 94%, rgba(255, 255, 255, 0.56) 0%, transparent 70%), linear-gradient(135deg, rgba(255, 255, 255, 0.68) 0%, rgba(243, 240, 230, 0.34) 48%, rgba(255, 255, 255, 0.62) 100%)"} !important;
-          border: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.22)" : "rgba(255, 255, 255, 0.84)"} !important;
-          border-top: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.54)" : "rgba(255, 255, 255, 1)"} !important;
-          border-bottom: 1px solid ${isDarkMode ? "rgba(170, 215, 255, 0.26)" : "rgba(26, 43, 76, 0.12)"} !important;
+            : "radial-gradient(ellipse 46% 110% at 84% 8%, rgba(255, 255, 255, 0.42) 0%, rgba(230, 240, 246, 0.14) 44%, transparent 74%), radial-gradient(ellipse 38% 90% at 14% 94%, rgba(255, 255, 255, 0.26) 0%, transparent 70%), linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.07) 38%, rgba(200, 216, 226, 0.1) 70%, rgba(255, 255, 255, 0.18) 100%)"} !important;
+          border: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.22)" : "rgba(255, 255, 255, 0.42)"} !important;
+          border-top: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.54)" : "rgba(255, 255, 255, 0.78)"} !important;
+          border-bottom: 1px solid ${isDarkMode ? "rgba(170, 215, 255, 0.26)" : "rgba(255, 255, 255, 0.34)"} !important;
           box-shadow: ${isDarkMode
             ? "inset 0 1px 1px rgba(255, 255, 255, 0.34), inset 0 -1px 1px rgba(255, 255, 255, 0.12), 0 8px 24px rgba(1, 8, 35, 0.34)"
-            : "inset 0 1px 2px rgba(255, 255, 255, 0.96), inset 0 -1px 1px rgba(26, 43, 76, 0.06), 0 6px 20px rgba(26, 43, 76, 0.08)"} !important;
+            : "inset 0 1px 1px rgba(255, 255, 255, 0.65), inset 0 -1px 1px rgba(255, 255, 255, 0.28), 0 8px 24px rgba(24, 38, 48, 0.14)"} !important;
           backdrop-filter: ${isDesktop ? "blur(16px) saturate(155%)" : "none"} !important;
           -webkit-backdrop-filter: ${isDesktop ? "blur(16px) saturate(155%)" : "none"} !important;
           transform: translateZ(0);
@@ -8635,23 +8635,23 @@ export default function App() {
           .song-stack-row:hover {
             background: ${isDarkMode
               ? "radial-gradient(ellipse 48% 115% at 84% 8%, rgba(255, 255, 255, 0.32) 0%, rgba(180, 225, 255, 0.12) 45%, transparent 75%), radial-gradient(ellipse 38% 90% at 14% 94%, rgba(255, 255, 255, 0.18) 0%, transparent 70%), linear-gradient(135deg, rgba(255, 255, 255, 0.17) 0%, rgba(135, 195, 255, 0.1) 40%, rgba(25, 81, 252, 0.14) 72%, rgba(255, 255, 255, 0.15) 100%)"
-              : "radial-gradient(ellipse 48% 115% at 84% 8%, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.45) 45%, transparent 75%), radial-gradient(ellipse 38% 90% at 14% 94%, rgba(255, 255, 255, 0.65) 0%, transparent 70%), linear-gradient(135deg, rgba(255, 255, 255, 0.78) 0%, rgba(243, 240, 230, 0.45) 48%, rgba(255, 255, 255, 0.72) 100%)"} !important;
-            border: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.36)" : "rgba(255, 255, 255, 0.94)"} !important;
-            border-top: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.75)" : "rgba(255, 255, 255, 1)"} !important;
+              : "radial-gradient(ellipse 48% 115% at 84% 8%, rgba(255, 255, 255, 0.54) 0%, rgba(235, 244, 248, 0.2) 45%, transparent 75%), radial-gradient(ellipse 38% 90% at 14% 94%, rgba(255, 255, 255, 0.34) 0%, transparent 70%), linear-gradient(135deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.11) 40%, rgba(210, 224, 232, 0.15) 72%, rgba(255, 255, 255, 0.24) 100%)"} !important;
+            border: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.36)" : "rgba(255, 255, 255, 0.58)"} !important;
+            border-top: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.75)" : "rgba(255, 255, 255, 0.92)"} !important;
             box-shadow: ${isDarkMode
               ? "inset 0 1px 1px rgba(255, 255, 255, 0.45), inset 0 -1px 1px rgba(255, 255, 255, 0.18), 0 10px 28px rgba(11, 44, 177, 0.4)"
-              : "inset 0 1px 2px rgba(255, 255, 255, 1), inset 0 -1px 1px rgba(26, 43, 76, 0.08), 0 8px 24px rgba(26, 43, 76, 0.12)"} !important;
+              : "inset 0 1px 1px rgba(255, 255, 255, 0.8), inset 0 -1px 1px rgba(255, 255, 255, 0.35), 0 10px 28px rgba(24, 38, 48, 0.18)"} !important;
           }
         }
         .song-stack-row.active {
           background: ${isDarkMode
             ? "radial-gradient(ellipse 50% 120% at 84% 8%, rgba(255, 255, 255, 0.36) 0%, rgba(185, 228, 255, 0.16) 46%, transparent 76%), radial-gradient(ellipse 40% 95% at 14% 94%, rgba(255, 255, 255, 0.22) 0%, transparent 72%), linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, rgba(56, 130, 255, 0.2) 38%, rgba(25, 81, 252, 0.26) 72%, rgba(255, 255, 255, 0.18) 100%)"
-            : "radial-gradient(ellipse 50% 120% at 84% 8%, rgba(255, 255, 255, 1) 0%, rgba(255, 255, 255, 0.56) 46%, transparent 76%), radial-gradient(ellipse 40% 95% at 14% 94%, rgba(255, 255, 255, 0.72) 0%, transparent 72%), linear-gradient(135deg, rgba(255, 255, 255, 0.88) 0%, rgba(235, 240, 252, 0.62) 48%, rgba(255, 255, 255, 0.82) 100%)"} !important;
-          border: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.48)" : "rgba(26, 43, 76, 0.24)"} !important;
-          border-top: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.88)" : "rgba(255, 255, 255, 1)"} !important;
+            : "radial-gradient(ellipse 50% 120% at 84% 8%, rgba(255, 255, 255, 0.64) 0%, rgba(235, 244, 248, 0.24) 46%, transparent 76%), radial-gradient(ellipse 40% 95% at 14% 94%, rgba(255, 255, 255, 0.42) 0%, transparent 72%), linear-gradient(135deg, rgba(255, 255, 255, 0.34) 0%, rgba(220, 232, 238, 0.16) 38%, rgba(190, 208, 218, 0.22) 72%, rgba(255, 255, 255, 0.3) 100%)"} !important;
+          border: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.48)" : "rgba(255, 255, 255, 0.7)"} !important;
+          border-top: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.88)" : "rgba(255, 255, 255, 0.98)"} !important;
           box-shadow: ${isDarkMode
             ? "inset 0 1px 2px rgba(255, 255, 255, 0.52), inset 0 -1px 1px rgba(255, 255, 255, 0.22), 0 10px 30px rgba(25, 81, 252, 0.4)"
-            : "inset 0 1px 2px rgba(255, 255, 255, 1), inset 0 -1px 1px rgba(26, 43, 76, 0.1), 0 8px 26px rgba(26, 43, 76, 0.14)"} !important;
+            : "inset 0 1px 2px rgba(255, 255, 255, 0.88), inset 0 -1px 1px rgba(255, 255, 255, 0.42), 0 10px 30px rgba(24, 38, 48, 0.22)"} !important;
         }
       `}</style>
 
@@ -10751,9 +10751,9 @@ export default function App() {
               style={{
                 width: "min(82vw, 310px)",
                 height: "100%",
-                background: isDarkMode ? "linear-gradient(180deg, rgba(11, 44, 177, 0.94) 0%, rgba(3, 25, 91, 0.98) 52%, #020E36 100%)" : "rgba(250, 250, 247, 0.98)",
-                borderLeft: isDarkMode ? "1px solid rgba(130, 190, 255, 0.32)" : `1px solid ${COLORS.border}`,
-                boxShadow: isDarkMode ? "-14px 0 42px rgba(1, 8, 32, 0.72), inset 1px 0 0 rgba(255, 255, 255, 0.18)" : "-14px 0 42px rgba(26, 43, 76, 0.16)",
+                background: isDarkMode ? "linear-gradient(180deg, rgba(11, 44, 177, 0.94) 0%, rgba(3, 25, 91, 0.98) 52%, #020E36 100%)" : "linear-gradient(180deg, rgba(190, 204, 212, 0.97) 0%, rgba(154, 171, 181, 0.98) 54%, rgba(126, 145, 157, 0.99) 100%)",
+                borderLeft: isDarkMode ? "1px solid rgba(130, 190, 255, 0.32)" : "1px solid rgba(255, 255, 255, 0.55)",
+                boxShadow: isDarkMode ? "-14px 0 42px rgba(1, 8, 32, 0.72), inset 1px 0 0 rgba(255, 255, 255, 0.18)" : "-14px 0 42px rgba(24, 38, 48, 0.28), inset 1px 0 0 rgba(255, 255, 255, 0.45)",
                 display: "flex",
                 flexDirection: "column",
                 overflowY: "auto",
@@ -11137,7 +11137,7 @@ export default function App() {
 
         {/* LEFT SIDEBAR */}
         {isDesktop && (
-          <div style={{ width: isWideDesktop ? "260px" : "200px", flexShrink: 0, background: isDarkMode ? "linear-gradient(165deg, rgba(25, 81, 252, 0.28) 0%, rgba(11, 44, 177, 0.38) 34%, rgba(3, 25, 91, 0.96) 76%, #02103A 100%)" : COLORS.bgPanel, borderRadius: "12px", padding: isWideDesktop ? "24px" : "16px 12px", display: "flex", flexDirection: "column", gap: isWideDesktop ? "24px" : "16px", border: `1px solid ${COLORS.border}`, borderTop: isDarkMode ? "1px solid rgba(185, 222, 255, 0.45)" : `1px solid ${COLORS.border}`, boxShadow: isDarkMode ? "inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 14px 36px rgba(1, 8, 35, 0.52)" : "none" }}>
+          <div style={{ width: isWideDesktop ? "260px" : "200px", flexShrink: 0, background: isDarkMode ? "linear-gradient(165deg, rgba(25, 81, 252, 0.28) 0%, rgba(11, 44, 177, 0.38) 34%, rgba(3, 25, 91, 0.96) 76%, #02103A 100%)" : "linear-gradient(165deg, #B8C5CD 0%, #9EAFB9 44%, #879AA5 100%)", borderRadius: "12px", padding: isWideDesktop ? "24px" : "16px 12px", display: "flex", flexDirection: "column", gap: isWideDesktop ? "24px" : "16px", border: `1px solid ${COLORS.border}`, borderTop: isDarkMode ? "1px solid rgba(185, 222, 255, 0.45)" : "1px solid rgba(255, 255, 255, 0.65)", boxShadow: isDarkMode ? "inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 14px 36px rgba(1, 8, 35, 0.52)" : "inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 14px 36px rgba(24, 38, 48, 0.14)" }}>
             <div style={{ display: "flex", flexDirection: "column", gap: isWideDesktop ? "16px" : "10px" }}>
               <div onClick={() => handleSwitchPlaylist(null)} className="sidebar-item" style={{ display: "flex", alignItems: "center", gap: isWideDesktop ? "16px" : "10px", color: viewedPlaylistId === null && !showStatsModal ? COLORS.primary : COLORS.textMuted, fontWeight: "bold", fontSize: isWideDesktop ? "15px" : "13.5px", cursor: "pointer" }}>
                 <Home size={isWideDesktop ? 24 : 18} color={viewedPlaylistId === null && !showStatsModal ? COLORS.primary : COLORS.textMuted} /> Global Library
@@ -11193,7 +11193,7 @@ export default function App() {
         )}
 
         {/* CENTER CONTENT */}
-        <div style={{ flex: 1, minWidth: 0, background: isDarkMode ? "radial-gradient(ellipse 130% 48% at 50% 0%, rgba(25, 81, 252, 0.36) 0%, rgba(11, 44, 177, 0.44) 32%, rgba(3, 25, 91, 0.96) 72%, #02103A 100%)" : COLORS.bgPanel, borderRadius: isDesktop ? "12px" : "0", padding: isDesktop ? (isWideDesktop ? "32px" : "18px 14px") : "16px", overflowY: "auto", display: "flex", flexDirection: "column", paddingBottom: isDesktop ? "32px" : (Capacitor.isNativePlatform() ? (currentTrack ? "calc(98px + max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px)))" : "calc(24px + max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px)))") : (currentTrack ? "100px" : "32px")), border: isDesktop ? `1px solid ${COLORS.border}` : "none", borderTop: isDarkMode ? (isDesktop ? "1px solid rgba(190, 225, 255, 0.48)" : "1px solid rgba(145, 200, 255, 0.25)") : (isDesktop ? `1px solid ${COLORS.border}` : "none"), boxShadow: isDarkMode ? "inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 16px 40px rgba(1, 8, 35, 0.52)" : "none" }} className="custom-scrollbar main-scroll-container">
+        <div style={{ flex: 1, minWidth: 0, background: isDarkMode ? "radial-gradient(ellipse 130% 48% at 50% 0%, rgba(25, 81, 252, 0.36) 0%, rgba(11, 44, 177, 0.44) 32%, rgba(3, 25, 91, 0.96) 72%, #02103A 100%)" : "radial-gradient(ellipse 130% 60% at 22% 8%, #C3CFD6 0%, #A6B6BF 36%, #8F9FA9 74%, #7E909C 100%)", borderRadius: isDesktop ? "12px" : "0", padding: isDesktop ? (isWideDesktop ? "32px" : "18px 14px") : "16px", overflowY: "auto", display: "flex", flexDirection: "column", paddingBottom: isDesktop ? "32px" : (Capacitor.isNativePlatform() ? (currentTrack ? "calc(98px + max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px)))" : "calc(24px + max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px)))") : (currentTrack ? "100px" : "32px")), border: isDesktop ? `1px solid ${COLORS.border}` : "none", borderTop: isDarkMode ? (isDesktop ? "1px solid rgba(190, 225, 255, 0.48)" : "1px solid rgba(145, 200, 255, 0.25)") : (isDesktop ? "1px solid rgba(255, 255, 255, 0.65)" : "1px solid rgba(255, 255, 255, 0.45)"), boxShadow: isDarkMode ? "inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 16px 40px rgba(1, 8, 35, 0.52)" : "inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 16px 40px rgba(24, 38, 48, 0.16)" }} className="custom-scrollbar main-scroll-container">
 
           {/* MOBILE HOME HEADING & WRAPPED PILL (Playlists, Recent, Top, Stats live in mobile side drawer) */}
           {!isDesktop && viewedPlaylistId === null && !showStatsModal && !selectedArtist && !selectedAlbum && (
@@ -11716,7 +11716,7 @@ export default function App() {
             flexShrink: 0,
             background: isDarkMode
               ? (dominantRgb ? `rgb(${Math.round(dominantRgb.r * 0.08 + 6)}, ${Math.round(dominantRgb.g * 0.08 + 8)}, ${Math.round(dominantRgb.b * 0.08 + 12)})` : "#0A0F1A")
-              : "#F4EFE6",
+              : "#96A7B1",
             borderRadius: "12px",
             padding: isWideDesktop ? "24px" : "16px 12px",
             display: "flex",
