@@ -66,7 +66,7 @@ const CrossfadeIcon = ({ size = 20, color = "currentColor", style = {} }) => (
   <Blend size={size} color={color} style={{ ...style, flexShrink: 0 }} />
 );
 
-const SortableSourceItem = ({ item, playSong, sourceName, isDarkMode = true, rowBg, rowBorder }) => {
+const SortableSourceItem = ({ item, playSong, sourceName, isDarkMode = true, rowBg, rowBorder, rowTopBorder, rowBottomBorder, rowShadow }) => {
   const song = item.track;
   const actualIndex = item.originalIndex;
   const {
@@ -94,19 +94,21 @@ const SortableSourceItem = ({ item, playSong, sourceName, isDarkMode = true, row
         {...listeners}
         style={{
           display: "flex", alignItems: "center", gap: "10px", padding: "8px 10px",
-          background: rowBg || (isDarkMode ? "rgba(255, 255, 255, 0.08)" : "rgba(255, 255, 255, 0.8)"),
-          border: rowBorder || (isDarkMode ? "1px solid rgba(255, 255, 255, 0.12)" : "1px solid rgba(26, 43, 76, 0.1)"),
-          borderRadius: "12px",
-          boxShadow: isDragging ? "0 10px 20px rgba(0,0,0,0.3)" : "none",
+          background: rowBg || (isDarkMode ? "rgba(255, 255, 255, 0.08)" : "rgba(255, 255, 255, 0.4)"),
+          border: rowBorder || (isDarkMode ? "1px solid rgba(255, 255, 255, 0.22)" : "1px solid rgba(255, 255, 255, 0.48)"),
+          borderTop: rowTopBorder || (isDarkMode ? "1px solid rgba(255, 255, 255, 0.54)" : "1px solid rgba(255, 255, 255, 0.84)"),
+          borderBottom: rowBottomBorder || (isDarkMode ? "1px solid rgba(255, 255, 255, 0.2)" : "1px solid rgba(26, 43, 76, 0.14)"),
+          borderRadius: "18px",
+          boxShadow: isDragging ? "0 12px 28px rgba(0,0,0,0.4)" : (rowShadow || "none"),
           cursor: isDragging ? "grabbing" : "pointer"
         }}
       >
-        <div onClick={(e) => { e.stopPropagation(); playSong(); }} style={{ width: "36px", height: "36px", borderRadius: "4px", overflow: "hidden", flexShrink: 0, backgroundColor: isDarkMode ? "rgba(255,255,255,0.12)" : "rgba(26,43,76,0.1)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+        <div onClick={(e) => { e.stopPropagation(); playSong(); }} style={{ width: "36px", height: "36px", borderRadius: "8px", overflow: "hidden", flexShrink: 0, backgroundColor: isDarkMode ? "rgba(255,255,255,0.12)" : "rgba(26,43,76,0.1)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
           {song.poster_url ? <img src={getOptimizedPosterUrl(song.poster_url, 120)} onError={applyImgFallback(song.poster_url)} loading="lazy" decoding="async" alt="" style={{ width: "100%", height: "100%", objectFit: "cover", pointerEvents: "none" }} /> : <ImageIcon size={16} color={isDarkMode ? "#888" : "#64748B"} />}
         </div>
         <div onClick={(e) => { e.stopPropagation(); playSong(); }} style={{ minWidth: 0, flex: 1, cursor: "pointer" }}>
-          <div style={{ fontSize: "13px", fontWeight: "600", color: isDarkMode ? "#FFFFFF" : "#1A2B4C", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none" }}>{song.title}</div>
-          <div style={{ fontSize: "11px", color: isDarkMode ? "rgba(255,255,255,0.65)" : "rgba(26,43,76,0.65)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none" }}>{song.artist}</div>
+          <div style={{ fontSize: "13px", fontWeight: "600", color: isDarkMode ? "#FFFFFF" : "#0E1D2F", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none" }}>{song.title}</div>
+          <div style={{ fontSize: "11px", color: isDarkMode ? "rgba(255,255,255,0.68)" : "rgba(14,29,47,0.7)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none" }}>{song.artist}</div>
         </div>
 
       </div>
@@ -114,7 +116,7 @@ const SortableSourceItem = ({ item, playSong, sourceName, isDarkMode = true, row
   );
 };
 
-const SortableQueueItem = ({ song, index, activeId, playFromQueue, removeFromQueue, isDarkMode = true, rowBg, rowBorder }) => {
+const SortableQueueItem = ({ song, index, activeId, playFromQueue, removeFromQueue, isDarkMode = true, rowBg, rowBorder, rowTopBorder, rowBottomBorder, rowShadow }) => {
   const {
     attributes,
     listeners,
@@ -140,21 +142,23 @@ const SortableQueueItem = ({ song, index, activeId, playFromQueue, removeFromQue
         {...listeners}
         style={{
           display: "flex", alignItems: "center", gap: "10px", padding: "8px 10px",
-          background: rowBg || (isDarkMode ? "rgba(255, 255, 255, 0.08)" : "rgba(255, 255, 255, 0.8)"),
-          border: rowBorder || (isDarkMode ? "1px solid rgba(255, 255, 255, 0.12)" : "1px solid rgba(26, 43, 76, 0.1)"),
-          borderRadius: "12px",
-          boxShadow: isDragging ? "0 10px 20px rgba(0,0,0,0.3)" : "none",
+          background: rowBg || (isDarkMode ? "rgba(255, 255, 255, 0.08)" : "rgba(255, 255, 255, 0.4)"),
+          border: rowBorder || (isDarkMode ? "1px solid rgba(255, 255, 255, 0.22)" : "1px solid rgba(255, 255, 255, 0.48)"),
+          borderTop: rowTopBorder || (isDarkMode ? "1px solid rgba(255, 255, 255, 0.54)" : "1px solid rgba(255, 255, 255, 0.84)"),
+          borderBottom: rowBottomBorder || (isDarkMode ? "1px solid rgba(255, 255, 255, 0.2)" : "1px solid rgba(26, 43, 76, 0.14)"),
+          borderRadius: "18px",
+          boxShadow: isDragging ? "0 12px 28px rgba(0,0,0,0.4)" : (rowShadow || "none"),
           cursor: isDragging ? "grabbing" : "pointer"
         }}
       >
-        <div onClick={(e) => { e.stopPropagation(); playFromQueue(index); }} style={{ width: "36px", height: "36px", borderRadius: "4px", overflow: "hidden", flexShrink: 0, backgroundColor: isDarkMode ? "rgba(255,255,255,0.12)" : "rgba(26,43,76,0.1)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+        <div onClick={(e) => { e.stopPropagation(); playFromQueue(index); }} style={{ width: "36px", height: "36px", borderRadius: "8px", overflow: "hidden", flexShrink: 0, backgroundColor: isDarkMode ? "rgba(255,255,255,0.12)" : "rgba(26,43,76,0.1)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
           {song.poster_url ? <img src={getOptimizedPosterUrl(song.poster_url, 120)} onError={applyImgFallback(song.poster_url)} loading="lazy" decoding="async" alt="" style={{ width: "100%", height: "100%", objectFit: "cover", pointerEvents: "none" }} /> : <ImageIcon size={16} color={isDarkMode ? "#888" : "#64748B"} />}
         </div>
         <div onClick={(e) => { e.stopPropagation(); playFromQueue(index); }} style={{ minWidth: 0, flex: 1, cursor: "pointer" }}>
-          <div style={{ fontSize: "13px", fontWeight: "600", color: isDarkMode ? "#FFFFFF" : "#1A2B4C", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none" }}>{song.title}</div>
-          <div style={{ fontSize: "11px", color: isDarkMode ? "rgba(255,255,255,0.65)" : "rgba(26,43,76,0.65)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none" }}>{song.artist}</div>
+          <div style={{ fontSize: "13px", fontWeight: "600", color: isDarkMode ? "#FFFFFF" : "#0E1D2F", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none" }}>{song.title}</div>
+          <div style={{ fontSize: "11px", color: isDarkMode ? "rgba(255,255,255,0.68)" : "rgba(14,29,47,0.7)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none" }}>{song.artist}</div>
         </div>
-        <button onClick={(e) => { e.stopPropagation(); removeFromQueue(index, e); }} style={{ background: "transparent", border: "none", color: isDarkMode ? "rgba(255,255,255,0.45)" : "rgba(26,43,76,0.45)", cursor: "pointer", padding: "8px", flexShrink: 0 }} className="hover-effect">
+        <button onClick={(e) => { e.stopPropagation(); removeFromQueue(index, e); }} style={{ background: "transparent", border: "none", color: isDarkMode ? "rgba(255,255,255,0.55)" : "rgba(14,29,47,0.55)", cursor: "pointer", padding: "8px", flexShrink: 0 }} className="hover-effect">
           <X size={14} />
         </button>
 
@@ -771,38 +775,15 @@ const cubicBezierEasing = (p1x, p1y, p2x, p2y) => {
 const smoothLyricScrollEase = cubicBezierEasing(0.25, 1, 0.5, 1);
 
 const getSongThemeGradients = (rgb, isDark) => {
-  if (!rgb || typeof rgb !== "object" || typeof rgb.r !== "number" || typeof rgb.g !== "number" || typeof rgb.b !== "number") {
-    return {
-      modalBg: isDark
-        ? "radial-gradient(circle at 50% -10%, rgba(60, 75, 105, 0.45) 0%, rgba(20, 25, 38, 0.20) 38%, rgba(13, 17, 26, 0.96) 80%, #07090E 100%)"
-        : "radial-gradient(circle at 50% 0%, rgba(26, 43, 76, 0.08) 0%, #FAFAF7 70%, #F3F0E6 100%)",
-      modalOverlay: isDark
-        ? "radial-gradient(circle at 50% 40%, rgba(30, 40, 60, 0.25) 0%, rgba(0, 0, 0, 0.80) 65%, rgba(0, 0, 0, 0.92) 100%)"
-        : "rgba(18, 26, 47, 0.42)",
-      modalBorder: isDark
-        ? "1px solid rgba(255, 255, 255, 0.18)"
-        : "1px solid rgba(26, 43, 76, 0.12)",
-      modalShadow: isDark
-        ? "0 28px 70px rgba(0,0,0,0.85), 0 0 40px rgba(40, 60, 100, 0.2)"
-        : "0 20px 50px rgba(26, 43, 76, 0.16)",
-      playerBg: isDark
-        ? "radial-gradient(ellipse 95% 75% at 50% 32%, rgba(45, 65, 105, 0.60) 0%, rgba(16, 22, 36, 0.86) 75%, #080C14 100%)"
-        : "radial-gradient(ellipse 95% 75% at 50% 30%, rgba(26, 43, 76, 0.12) 0%, rgba(244, 239, 230, 0.88) 75%, #F4EFE6 100%)",
-      mobilePlayerBg: isDark
-        ? "radial-gradient(circle at 50% 28%, rgba(45, 65, 105, 0.58) 0%, rgba(16, 22, 36, 0.86) 75%, #080C14 100%)"
-        : "radial-gradient(circle at 50% 26%, rgba(26, 43, 76, 0.18) 0%, rgba(26, 43, 76, 0.08) 42%, rgba(244, 239, 230, 0.12) 65%), linear-gradient(180deg, rgba(244, 239, 230, 0) 35%, rgba(26, 43, 76, 0.16) 68%, rgba(26, 43, 76, 0.28) 100%)",
-      sidebarBg: isDark
-        ? "radial-gradient(circle at 50% 26%, rgba(45, 65, 105, 0.55) 0%, rgba(18, 26, 42, 0.82) 72%, #0A0F1A 100%)"
-        : "radial-gradient(circle at 50% 24%, rgba(26, 43, 76, 0.18) 0%, rgba(26, 43, 76, 0.08) 42%, rgba(244, 239, 230, 0.12) 65%), linear-gradient(180deg, rgba(244, 239, 230, 0) 35%, rgba(26, 43, 76, 0.16) 68%, rgba(26, 43, 76, 0.28) 100%)",
-      textColor: isDark ? "#FFFFFF" : "#1A2B4C",
-      textMuted: isDark ? "rgba(255, 255, 255, 0.65)" : "rgba(26, 43, 76, 0.65)",
-      rowBg: isDark ? "rgba(255, 255, 255, 0.08)" : "rgba(255, 255, 255, 0.8)",
-      rowBorder: isDark ? "1px solid rgba(255, 255, 255, 0.12)" : "1px solid rgba(26, 43, 76, 0.1)",
-      accentGlow: isDark ? "rgba(255, 255, 255, 0.15)" : "rgba(26, 43, 76, 0.12)"
-    };
-  }
+  const effRgb = (rgb && typeof rgb === "object" && typeof rgb.r === "number" && typeof rgb.g === "number" && typeof rgb.b === "number")
+    ? rgb
+    : (isDark ? { r: 42, g: 76, b: 148 } : { r: 120, g: 142, b: 168 });
 
-  const { r, g, b } = rgb;
+  const { r, g, b } = effRgb;
+  const lr = Math.min(255, Math.round(r * 0.55 + 115));
+  const lg = Math.min(255, Math.round(g * 0.55 + 115));
+  const lb = Math.min(255, Math.round(b * 0.55 + 115));
+
   if (isDark) {
     const darkTintR = Math.round(r * 0.14 + 10);
     const darkTintG = Math.round(g * 0.14 + 12);
@@ -811,38 +792,82 @@ const getSongThemeGradients = (rgb, isDark) => {
     const darkBaseG = Math.round(g * 0.08 + 8);
     const darkBaseB = Math.round(b * 0.08 + 12);
 
+    const rowBg = `radial-gradient(ellipse 46% 110% at 84% 8%, rgba(255, 255, 255, 0.24) 0%, rgba(${lr}, ${lg}, ${lb}, 0.14) 44%, transparent 74%), radial-gradient(ellipse 38% 90% at 14% 94%, rgba(255, 255, 255, 0.13) 0%, transparent 70%), linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(${r}, ${g}, ${b}, 0.16) 38%, rgba(${r}, ${g}, ${b}, 0.26) 70%, rgba(255, 255, 255, 0.11) 100%)`;
+    const rowBorder = `1px solid rgba(${lr}, ${lg}, ${lb}, 0.34)`;
+    const rowTopBorder = "1px solid rgba(255, 255, 255, 0.56)";
+    const rowBottomBorder = `1px solid rgba(${lr}, ${lg}, ${lb}, 0.26)`;
+    const rowShadow = "inset 0 1px 1px rgba(255, 255, 255, 0.36), inset 0 -1px 1px rgba(255, 255, 255, 0.12), 0 8px 24px rgba(0, 0, 0, 0.28)";
+
     return {
-      modalBg: `radial-gradient(circle at 50% -10%, rgba(${r}, ${g}, ${b}, 0.58) 0%, rgba(${r}, ${g}, ${b}, 0.24) 40%, rgba(13, 17, 26, 0.97) 82%, #07090E 100%)`,
+      effRgb,
+      lr,
+      lg,
+      lb,
+      modalBg: `radial-gradient(ellipse 56% 42% at 82% 6%, rgba(255, 255, 255, 0.16) 0%, rgba(${lr}, ${lg}, ${lb}, 0.12) 44%, transparent 74%), radial-gradient(circle at 50% 0%, rgba(${r}, ${g}, ${b}, 0.56) 0%, rgba(${Math.round(r * 0.38 + 8)}, ${Math.round(g * 0.38 + 10)}, ${Math.round(b * 0.38 + 14)}, 0.88) 54%, rgba(${darkBaseR}, ${darkBaseG}, ${darkBaseB}, 0.96) 100%)`,
       modalOverlay: `radial-gradient(circle at 50% 40%, rgba(${r}, ${g}, ${b}, 0.32) 0%, rgba(0, 0, 0, 0.80) 65%, rgba(0, 0, 0, 0.92) 100%)`,
-      modalBorder: `1px solid rgba(${r}, ${g}, ${b}, 0.42)`,
-      modalShadow: `0 28px 70px rgba(0,0,0,0.85), 0 0 50px rgba(${r}, ${g}, ${b}, 0.35)`,
+      modalBorder: `1px solid rgba(${lr}, ${lg}, ${lb}, 0.38)`,
+      modalShadow: `inset 0 1px 1px rgba(255, 255, 255, 0.34), 0 28px 70px rgba(0,0,0,0.85), 0 0 50px rgba(${r}, ${g}, ${b}, 0.35)`,
       playerBg: `radial-gradient(ellipse 95% 75% at 50% 32%, rgba(${r}, ${g}, ${b}, 0.62) 0%, rgba(${r}, ${g}, ${b}, 0.30) 48%, rgba(${darkTintR}, ${darkTintG}, ${darkTintB}, 0.84) 76%, rgba(${darkBaseR}, ${darkBaseG}, ${darkBaseB}, 0.96) 100%)`,
       mobilePlayerBg: `radial-gradient(circle at 50% 28%, rgba(${r}, ${g}, ${b}, 0.60) 0%, rgba(${r}, ${g}, ${b}, 0.28) 46%, rgba(${darkTintR}, ${darkTintG}, ${darkTintB}, 0.84) 76%, rgba(${darkBaseR}, ${darkBaseG}, ${darkBaseB}, 0.96) 100%)`,
       sidebarBg: `radial-gradient(circle at 50% 26%, rgba(${r}, ${g}, ${b}, 0.58) 0%, rgba(${r}, ${g}, ${b}, 0.30) 44%, rgba(${darkTintR}, ${darkTintG}, ${darkTintB}, 0.82) 75%, rgba(${darkBaseR}, ${darkBaseG}, ${darkBaseB}, 0.96) 100%)`,
       textColor: "#FFFFFF",
-      textMuted: "rgba(255, 255, 255, 0.65)",
-      rowBg: "rgba(255, 255, 255, 0.08)",
-      rowBorder: `1px solid rgba(${r}, ${g}, ${b}, 0.25)`,
+      textMuted: "rgba(255, 255, 255, 0.68)",
+      rowBg,
+      rowBorder,
+      rowTopBorder,
+      rowBottomBorder,
+      rowShadow,
+      rowStyle: {
+        background: rowBg,
+        border: rowBorder,
+        borderTop: rowTopBorder,
+        borderBottom: rowBottomBorder,
+        boxShadow: rowShadow,
+        borderRadius: "18px"
+      },
       accentGlow: `rgba(${r}, ${g}, ${b}, 0.40)`
     };
   } else {
-    // Light Mode Variant
     const rShade = Math.round(r * 0.72 + 15);
     const gShade = Math.round(g * 0.72 + 15);
     const bShade = Math.round(b * 0.72 + 20);
+    const softR = Math.min(255, Math.round(r * 0.34 + 158));
+    const softG = Math.min(255, Math.round(g * 0.34 + 162));
+    const softB = Math.min(255, Math.round(b * 0.34 + 170));
+
+    const rowBg = `radial-gradient(ellipse 46% 110% at 84% 8%, rgba(255, 255, 255, 0.46) 0%, rgba(${lr}, ${lg}, ${lb}, 0.2) 44%, transparent 74%), radial-gradient(ellipse 38% 90% at 14% 94%, rgba(255, 255, 255, 0.28) 0%, transparent 70%), linear-gradient(135deg, rgba(255, 255, 255, 0.24) 0%, rgba(${r}, ${g}, ${b}, 0.14) 38%, rgba(${r}, ${g}, ${b}, 0.22) 70%, rgba(255, 255, 255, 0.20) 100%)`;
+    const rowBorder = "1px solid rgba(255, 255, 255, 0.5)";
+    const rowTopBorder = "1px solid rgba(255, 255, 255, 0.86)";
+    const rowBottomBorder = `1px solid rgba(${r}, ${g}, ${b}, 0.22)`;
+    const rowShadow = "inset 0 1px 1px rgba(255, 255, 255, 0.7), inset 0 -1px 1px rgba(255, 255, 255, 0.28), 0 8px 24px rgba(14, 29, 47, 0.14)";
 
     return {
-      modalBg: `radial-gradient(circle at 50% -10%, rgba(${r}, ${g}, ${b}, 0.28) 0%, rgba(${r}, ${g}, ${b}, 0.09) 38%, rgba(250, 250, 247, 0.96) 75%, rgba(243, 240, 230, 0.98) 100%)`,
-      modalOverlay: `radial-gradient(circle at 50% 40%, rgba(${r}, ${g}, ${b}, 0.16) 0%, rgba(18, 26, 47, 0.42) 70%, rgba(18, 26, 47, 0.55) 100%)`,
-      modalBorder: `1px solid rgba(${r}, ${g}, ${b}, 0.28)`,
-      modalShadow: `0 24px 60px rgba(26, 43, 76, 0.16), 0 0 35px rgba(${r}, ${g}, ${b}, 0.18)`,
+      effRgb,
+      lr,
+      lg,
+      lb,
+      modalBg: `radial-gradient(ellipse 56% 42% at 82% 6%, rgba(255, 255, 255, 0.56) 0%, rgba(${lr}, ${lg}, ${lb}, 0.26) 44%, transparent 74%), radial-gradient(circle at 50% 0%, rgba(${r}, ${g}, ${b}, 0.34) 0%, rgba(${softR}, ${softG}, ${softB}, 0.90) 56%, rgba(${Math.max(0, softR - 14)}, ${Math.max(0, softG - 12)}, ${Math.max(0, softB - 10)}, 0.96) 100%)`,
+      modalOverlay: `radial-gradient(circle at 50% 40%, rgba(${r}, ${g}, ${b}, 0.20) 0%, rgba(18, 26, 47, 0.44) 70%, rgba(18, 26, 47, 0.58) 100%)`,
+      modalBorder: "1px solid rgba(255, 255, 255, 0.65)",
+      modalShadow: `inset 0 1px 1px rgba(255, 255, 255, 0.75), 0 24px 60px rgba(14, 29, 47, 0.22), 0 0 36px rgba(${r}, ${g}, ${b}, 0.22)`,
       playerBg: `radial-gradient(ellipse 95% 75% at 50% 30%, rgba(${r}, ${g}, ${b}, 0.38) 0%, rgba(${r}, ${g}, ${b}, 0.16) 48%, rgba(244, 239, 230, 0.86) 78%, #F4EFE6 100%)`,
       mobilePlayerBg: `radial-gradient(circle at 50% 26%, rgba(${r}, ${g}, ${b}, 0.45) 0%, rgba(${r}, ${g}, ${b}, 0.20) 42%, rgba(244, 239, 230, 0.12) 65%), linear-gradient(180deg, rgba(244, 239, 230, 0) 35%, rgba(${r}, ${g}, ${b}, 0.36) 68%, rgba(${rShade}, ${gShade}, ${bShade}, 0.52) 100%)`,
       sidebarBg: `radial-gradient(circle at 50% 24%, rgba(${r}, ${g}, ${b}, 0.48) 0%, rgba(${r}, ${g}, ${b}, 0.22) 42%, rgba(244, 239, 230, 0.12) 65%), linear-gradient(180deg, rgba(244, 239, 230, 0) 35%, rgba(${r}, ${g}, ${b}, 0.36) 68%, rgba(${rShade}, ${gShade}, ${bShade}, 0.52) 100%)`,
-      textColor: "#1A2B4C",
-      textMuted: "rgba(26, 43, 76, 0.65)",
-      rowBg: "rgba(255, 255, 255, 0.8)",
-      rowBorder: "1px solid rgba(26, 43, 76, 0.1)",
+      textColor: "#0E1D2F",
+      textMuted: "rgba(14, 29, 47, 0.72)",
+      rowBg,
+      rowBorder,
+      rowTopBorder,
+      rowBottomBorder,
+      rowShadow,
+      rowStyle: {
+        background: rowBg,
+        border: rowBorder,
+        borderTop: rowTopBorder,
+        borderBottom: rowBottomBorder,
+        boxShadow: rowShadow,
+        borderRadius: "18px"
+      },
       accentGlow: `rgba(${r}, ${g}, ${b}, 0.22)`
     };
   }
@@ -8079,7 +8104,7 @@ export default function App() {
         <div style={{ marginBottom: "22px" }}>
           <h4 style={{ margin: "0 0 10px 0", fontSize: "13px", textTransform: "uppercase", letterSpacing: "1px", color: isDark ? "rgba(255,255,255,0.7)" : COLORS.textMuted }}>Now Playing</h4>
           {currentTrack && (
-            <div style={{ display: "flex", alignItems: "center", gap: "12px", padding: "8px 10px", borderRadius: "12px", background: songTheme.rowBg, border: songTheme.rowBorder }}>
+            <div className="glass-row" style={{ display: "flex", alignItems: "center", gap: "12px", padding: "8px 10px", ...songTheme.rowStyle }}>
               <div style={{ width: "40px", height: "40px", borderRadius: "4px", overflow: "hidden", flexShrink: 0, backgroundColor: isDark ? "rgba(255,255,255,0.12)" : "rgba(26,43,76,0.1)", display: "flex", alignItems: "center", justifyContent: "center" }}>
                 {renderCrossfadingCover(currentTrack?.poster_url, 18, "4px")}
               </div>
@@ -8126,6 +8151,9 @@ export default function App() {
                       isDarkMode={isDark}
                       rowBg={songTheme.rowBg}
                       rowBorder={songTheme.rowBorder}
+                      rowTopBorder={songTheme.rowTopBorder}
+                      rowBottomBorder={songTheme.rowBottomBorder}
+                      rowShadow={songTheme.rowShadow}
                     />
                   ))}
                 </div>
@@ -8159,6 +8187,9 @@ export default function App() {
                       isDarkMode={isDark}
                       rowBg={songTheme.rowBg}
                       rowBorder={songTheme.rowBorder}
+                      rowTopBorder={songTheme.rowTopBorder}
+                      rowBottomBorder={songTheme.rowBottomBorder}
+                      rowShadow={songTheme.rowShadow}
                     />
                   ))}
                 </div>
@@ -8541,10 +8572,10 @@ export default function App() {
         .stem-fader-light { -webkit-appearance: none; appearance: none; outline: none; cursor: pointer; }
         .stem-fader-light::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #1A2B4C; box-shadow: 0 0 10px 2px rgba(26,43,76,0.5); cursor: pointer; }
         .stem-fader-light::-moz-range-thumb { width: 14px; height: 14px; border: none; border-radius: 50%; background: #1A2B4C; box-shadow: 0 0 10px 2px rgba(26,43,76,0.5); cursor: pointer; }
-        .upload-input { width: 100%; padding: 14px; color: ${COLORS.textMain}; margin-bottom: 16px; outline: none; font-family: inherit; font-size: 14px; }
-        .upload-input::placeholder { color: ${COLORS.textMuted}; }
+        .upload-input { width: 100%; padding: 14px; color: ${songTheme.textColor}; margin-bottom: 16px; outline: none; font-family: inherit; font-size: 14px; }
+        .upload-input::placeholder { color: ${songTheme.textMuted}; }
         .upload-input:focus { border-color: ${COLORS.primary}; }
-        .jam-code-input::placeholder { color: ${isDarkMode ? "rgba(255, 255, 255, 0.45)" : "rgba(26, 43, 76, 0.45)"}; }
+        .jam-code-input::placeholder { color: ${songTheme.textMuted}; }
         .custom-scrollbar::-webkit-scrollbar { display: none; }
         .custom-scrollbar { 
           -ms-overflow-style: none; 
@@ -8582,40 +8613,44 @@ export default function App() {
           -webkit-touch-callout: none;
           -webkit-user-select: none;
           user-select: none;
-          background: ${isDarkMode ? "rgba(255, 255, 255, 0.08)" : "rgba(255, 255, 255, 0.55)"};
-          border: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.12)" : "rgba(26, 43, 76, 0.1)"};
-          border-top: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.18)" : "rgba(255, 255, 255, 0.85)"};
-          border-radius: 12px;
-          box-shadow: ${isDarkMode ? "0 4px 12px rgba(0, 0, 0, 0.2)" : "0 6px 18px rgba(26, 43, 76, 0.08)"};
-          transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+          background: ${songTheme.rowBg};
+          border: ${songTheme.rowBorder};
+          border-top: ${songTheme.rowTopBorder};
+          border-bottom: ${songTheme.rowBottomBorder};
+          border-radius: 18px;
+          box-shadow: ${songTheme.rowShadow};
+          backdrop-filter: ${isDesktop ? "blur(16px) saturate(155%)" : "none"};
+          -webkit-backdrop-filter: ${isDesktop ? "blur(16px) saturate(155%)" : "none"};
+          transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
           contain: paint;
           isolation: isolate;
         }
         @media (hover: hover) and (pointer: fine) {
           .glass-row:hover {
-            background: ${isDarkMode ? "rgba(255, 255, 255, 0.13)" : "rgba(255, 255, 255, 0.72)"};
-            border: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.18)" : "rgba(26, 43, 76, 0.16)"};
-            border-top: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.25)" : "rgba(255, 255, 255, 0.98)"};
-            box-shadow: ${isDarkMode ? "0 6px 16px rgba(0, 0, 0, 0.28)" : "0 8px 22px rgba(26, 43, 76, 0.12)"};
+            border-top-color: ${isDarkMode ? "rgba(255, 255, 255, 0.78)" : "rgba(255, 255, 255, 0.98)"};
+            box-shadow: ${isDarkMode
+              ? `inset 0 1px 1px rgba(255, 255, 255, 0.48), inset 0 -1px 1px rgba(255, 255, 255, 0.18), 0 10px 28px rgba(${songTheme.effRgb.r}, ${songTheme.effRgb.g}, ${songTheme.effRgb.b}, 0.34)`
+              : "inset 0 1px 2px rgba(255, 255, 255, 0.85), inset 0 -1px 1px rgba(255, 255, 255, 0.35), 0 10px 28px rgba(14, 29, 47, 0.18)"};
           }
         }
         .glass-btn-primary {
-          background: ${isDarkMode ? "rgba(242, 233, 228, 0.85)" : "rgba(26, 43, 76, 0.85)"};
-          backdrop-filter: blur(24px) saturate(200%);
-          -webkit-backdrop-filter: blur(24px) saturate(200%);
-          border: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.5)" : "rgba(0, 0, 0, 0.2)"};
-          border-top: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.9)" : "rgba(0, 0, 0, 0.4)"};
-          border-radius: 12px;
-          color: ${isDarkMode ? "#1A2B4C" : "#FFFFFF"};
-          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+          background: radial-gradient(ellipse 46% 110% at 84% 8%, rgba(255, 255, 255, ${isDarkMode ? "0.42" : "0.52"}) 0%, transparent 70%), linear-gradient(135deg, rgba(${songTheme.effRgb.r}, ${songTheme.effRgb.g}, ${songTheme.effRgb.b}, ${isDarkMode ? "0.78" : "0.85"}) 0%, rgba(${songTheme.lr}, ${songTheme.lg}, ${songTheme.lb}, ${isDarkMode ? "0.68" : "0.75"}) 100%);
+          backdrop-filter: blur(20px) saturate(180%);
+          -webkit-backdrop-filter: blur(20px) saturate(180%);
+          border: 1px solid rgba(255, 255, 255, ${isDarkMode ? "0.42" : "0.68"});
+          border-top: 1px solid rgba(255, 255, 255, 0.85);
+          border-radius: 18px;
+          color: #FFFFFF;
+          text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+          box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45), 0 8px 22px rgba(0, 0, 0, 0.28);
           transition: all 0.2s ease;
           font-weight: bold;
           cursor: pointer;
         }
         @media (hover: hover) and (pointer: fine) {
           .glass-btn-primary:hover {
-            background: ${isDarkMode ? "rgba(242, 233, 228, 1)" : "rgba(26, 43, 76, 1)"};
-            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+            filter: brightness(1.08);
+            box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.58), 0 10px 26px rgba(${songTheme.effRgb.r}, ${songTheme.effRgb.g}, ${songTheme.effRgb.b}, 0.45);
           }
         }
         .glass-row.active {
@@ -8992,7 +9027,7 @@ export default function App() {
             <button onClick={() => setShowUploadModal(false)} style={{ position: "absolute", top: "16px", right: "16px", background: "none", border: "none", color: songTheme.textColor, cursor: "pointer" }} className="hover-effect"><X size={24} /></button>
             <h2 style={{ margin: "0 0 24px 0", fontSize: "20px", display: "flex", alignItems: "center", gap: "8px", color: songTheme.textColor }}><UploadCloud color={songTheme.textColor} /> Add Song Globally</h2>
             <form onSubmit={handleUploadSubmit}>
-              <input type="text" placeholder="Song Title *" required value={uploadTitle} onChange={e => setUploadTitle(e.target.value)} className="upload-input glass-row" style={{ color: songTheme.textColor, background: songTheme.rowBg, border: songTheme.rowBorder }} />
+              <input type="text" placeholder="Song Title *" required value={uploadTitle} onChange={e => setUploadTitle(e.target.value)} className="upload-input glass-row" style={{ color: songTheme.textColor, ...songTheme.rowStyle }} />
               {/* Artist Name Input with Multi-Artist Auto-Recommendation */}
               <div style={{ position: "relative", marginBottom: "16px" }}>
                 <input
@@ -9029,7 +9064,7 @@ export default function App() {
                     setActiveArtistIndex(-1);
                   }}
                   className="upload-input glass-row"
-                  style={{ color: songTheme.textColor, background: songTheme.rowBg, border: songTheme.rowBorder, marginBottom: 0, width: "100%" }}
+                  style={{ color: songTheme.textColor, ...songTheme.rowStyle, marginBottom: 0, width: "100%" }}
                 />
                 {showArtistSuggestions && (artistSuggestions.length > 0 || (currentArtistToken && isCurrentArtistNew)) && (
                   <div
@@ -9142,7 +9177,7 @@ export default function App() {
                     setActiveAlbumIndex(-1);
                   }}
                   className="upload-input glass-row"
-                  style={{ color: songTheme.textColor, background: songTheme.rowBg, border: songTheme.rowBorder, marginBottom: 0, width: "100%" }}
+                  style={{ color: songTheme.textColor, ...songTheme.rowStyle, marginBottom: 0, width: "100%" }}
                 />
                 {showAlbumSuggestions && albumSuggestions.length > 0 && (
                   <div
@@ -9197,14 +9232,14 @@ export default function App() {
                   </div>
                 )}
               </div>
-              <textarea placeholder="Paste Lyrics Here (Optional)" value={uploadLyrics} onChange={e => setUploadLyrics(e.target.value)} className="upload-input glass-row custom-scrollbar" style={{ minHeight: "100px", resize: "vertical", color: songTheme.textColor, background: songTheme.rowBg, border: songTheme.rowBorder }} />
+              <textarea placeholder="Paste Lyrics Here (Optional)" value={uploadLyrics} onChange={e => setUploadLyrics(e.target.value)} className="upload-input glass-row custom-scrollbar" style={{ minHeight: "100px", resize: "vertical", color: songTheme.textColor, ...songTheme.rowStyle }} />
               
               {/* Mood Selection Pills - EXCLUSIVE TO OWNER */}
               {isOwner && (
                 <div style={{ marginBottom: "16px" }}>
                   <div style={{ fontSize: "12px", fontWeight: "600", color: songTheme.textMuted, marginBottom: "8px", display: "flex", alignItems: "center", gap: "6px" }}>
                     <span>Mood / Vibe (Optional)</span>
-                    <span style={{ fontSize: "10px", color: COLORS.primary, background: isDarkMode ? "rgba(255,255,255,0.08)" : "rgba(26,43,76,0.08)", padding: "1px 6px", borderRadius: "6px", fontWeight: "700" }}>Owner</span>
+                    <span style={{ fontSize: "10px", color: songTheme.textColor, background: songTheme.rowBg, border: songTheme.rowBorder, padding: "1px 8px", borderRadius: "10px", fontWeight: "700" }}>Owner</span>
                   </div>
                   <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                     {AVAILABLE_MOODS.map(m => {
@@ -9215,9 +9250,15 @@ export default function App() {
                           type="button"
                           onClick={() => setUploadMood(isSelected ? "" : m.id)}
                           style={{
-                            background: isSelected ? m.color : songTheme.rowBg,
-                            color: isSelected ? "#fff" : songTheme.textColor,
-                            border: isSelected ? `1px solid ${m.color}` : songTheme.rowBorder,
+                            ...(isSelected ? {
+                              background: `linear-gradient(135deg, ${m.color}, ${m.color}cc)`,
+                              color: "#fff",
+                              border: `1px solid ${m.color}`,
+                              boxShadow: `inset 0 1px 1px rgba(255,255,255,0.45), 0 4px 14px ${m.color}55`
+                            } : {
+                              ...songTheme.rowStyle,
+                              color: songTheme.textColor
+                            }),
                             borderRadius: "20px",
                             padding: "6px 14px",
                             fontSize: "12px",
@@ -9226,10 +9267,9 @@ export default function App() {
                             display: "flex",
                             alignItems: "center",
                             gap: "6px",
-                            transition: "all 0.15s ease",
-                            boxShadow: isSelected ? `0 4px 10px ${m.color}40` : "none"
+                            transition: "all 0.15s ease"
                           }}
-                          className="hover-effect"
+                          className="glass-row hover-effect"
                         >
                           <span>{m.emoji}</span>
                           <span>{m.label}</span>
@@ -9240,11 +9280,11 @@ export default function App() {
                 </div>
               )}
 
-              <div className="glass-row" style={{ marginBottom: "16px", padding: "14px", background: songTheme.rowBg, border: songTheme.rowBorder, borderRadius: "12px" }}>
+              <div className="glass-row" style={{ marginBottom: "16px", padding: "14px", ...songTheme.rowStyle }}>
                 <label style={{ display: "block", marginBottom: "8px", color: songTheme.textMuted, fontSize: "14px" }}>Poster Image *</label>
                 <input type="file" accept="image/*" required onChange={e => setUploadPoster(e.target.files[0])} style={{ color: songTheme.textColor, width: "100%" }} />
               </div>
-              <div className="glass-row" style={{ marginBottom: "24px", padding: "14px", background: songTheme.rowBg, border: songTheme.rowBorder, borderRadius: "12px" }}>
+              <div className="glass-row" style={{ marginBottom: "24px", padding: "14px", ...songTheme.rowStyle }}>
                 <label style={{ display: "block", marginBottom: "8px", color: songTheme.textMuted, fontSize: "14px" }}>MP3 Audio File *</label>
                 <input type="file" accept="audio/*" required onChange={e => setUploadFile(e.target.files[0])} style={{ color: songTheme.textColor, width: "100%" }} />
               </div>
@@ -9288,7 +9328,7 @@ export default function App() {
             <button onClick={() => setShowPlaylistModal(false)} style={{ position: "absolute", top: "16px", right: "16px", background: "none", border: "none", color: songTheme.textColor, cursor: "pointer" }} className="hover-effect"><X size={24} /></button>
             <h2 style={{ margin: "0 0 24px 0", fontSize: "20px", display: "flex", alignItems: "center", gap: "8px", color: songTheme.textColor, fontWeight: "800" }}><FolderPlus color={songTheme.textColor} /> Create Private Playlist</h2>
             <form onSubmit={handleCreatePlaylist}>
-              <input type="text" placeholder="Playlist Name *" required value={newPlaylistName} onChange={e => setNewPlaylistName(e.target.value)} className="upload-input glass-row" style={{ color: songTheme.textColor, background: songTheme.rowBg, border: songTheme.rowBorder }} />
+              <input type="text" placeholder="Playlist Name *" required value={newPlaylistName} onChange={e => setNewPlaylistName(e.target.value)} className="upload-input glass-row" style={{ color: songTheme.textColor, ...songTheme.rowStyle }} />
               <button type="submit" style={{ width: "100%", padding: "14px" }} className="glass-btn-primary">Save Playlist</button>
             </form>
           </div>
@@ -9330,9 +9370,9 @@ export default function App() {
                 { key: "?", label: "Toggle this guide" },
                 { key: "Esc", label: "Close modal / Fullscreen" }
               ].map((item, idx) => (
-                <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", background: songTheme.rowBg, border: songTheme.rowBorder, borderRadius: "12px" }}>
+                <div key={idx} className="glass-row hover-effect" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", ...songTheme.rowStyle, borderRadius: "16px" }}>
                   <span style={{ fontSize: "13px", color: songTheme.textColor, fontWeight: "500" }}>{item.label}</span>
-                  <kbd style={{ background: isDarkMode ? "rgba(255,255,255,0.12)" : "rgba(26,43,76,0.1)", border: isDarkMode ? "1px solid rgba(255,255,255,0.2)" : "1px solid rgba(26,43,76,0.18)", borderRadius: "6px", padding: "3px 8px", fontSize: "12px", fontWeight: "700", fontFamily: "monospace", color: isDarkMode ? "#FFFFFF" : COLORS.primary, boxShadow: "0 2px 4px rgba(0,0,0,0.1)" }}>
+                  <kbd style={{ ...songTheme.rowStyle, borderRadius: "10px", padding: "4px 9px", fontSize: "12px", fontWeight: "700", fontFamily: "monospace", color: songTheme.textColor }}>
                     {item.key}
                   </kbd>
                 </div>
@@ -9409,21 +9449,21 @@ export default function App() {
 
               {/* 4 Metrics Grid */}
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "24px" }}>
-                <div style={{ background: songTheme.rowBg, border: songTheme.rowBorder, borderRadius: "16px", padding: "16px", display: "flex", flexDirection: "column", gap: "4px" }}>
+                <div className="glass-row" style={{ ...songTheme.rowStyle, padding: "16px", display: "flex", flexDirection: "column", gap: "4px" }}>
                   <span style={{ fontSize: "11px", color: songTheme.textMuted, fontWeight: "600", textTransform: "uppercase" }}>Time Listened</span>
                   <span style={{ fontSize: "24px", fontWeight: "800", color: COLORS.spotifyGreen }}>{listeningStats.formattedTime}</span>
                 </div>
-                <div style={{ background: songTheme.rowBg, border: songTheme.rowBorder, borderRadius: "16px", padding: "16px", display: "flex", flexDirection: "column", gap: "4px" }}>
+                <div className="glass-row" style={{ ...songTheme.rowStyle, padding: "16px", display: "flex", flexDirection: "column", gap: "4px" }}>
                   <span style={{ fontSize: "11px", color: songTheme.textMuted, fontWeight: "600", textTransform: "uppercase" }}>Total Plays</span>
-                  <span style={{ fontSize: "24px", fontWeight: "800", color: COLORS.primary }}>{listeningStats.totalPlays}</span>
+                  <span style={{ fontSize: "24px", fontWeight: "800", color: songTheme.textColor }}>{listeningStats.totalPlays}</span>
                   <span style={{ fontSize: "11px", color: songTheme.textMuted }}>songs played</span>
                 </div>
-                <div style={{ background: songTheme.rowBg, border: songTheme.rowBorder, borderRadius: "16px", padding: "16px", display: "flex", flexDirection: "column", gap: "4px" }}>
+                <div className="glass-row" style={{ ...songTheme.rowStyle, padding: "16px", display: "flex", flexDirection: "column", gap: "4px" }}>
                   <span style={{ fontSize: "11px", color: songTheme.textMuted, fontWeight: "600", textTransform: "uppercase" }}>Top Artist</span>
                   <span style={{ fontSize: "16px", fontWeight: "700", color: songTheme.textColor, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{listeningStats.topArtist || "—"}</span>
                   <span style={{ fontSize: "11px", color: songTheme.textMuted }}>{listeningStats.topArtistPlays > 0 ? `${listeningStats.topArtistPlays} plays` : "No plays yet"}</span>
                 </div>
-                <div style={{ background: songTheme.rowBg, border: songTheme.rowBorder, borderRadius: "16px", padding: "16px", display: "flex", flexDirection: "column", gap: "4px" }}>
+                <div className="glass-row" style={{ ...songTheme.rowStyle, padding: "16px", display: "flex", flexDirection: "column", gap: "4px" }}>
                   <span style={{ fontSize: "11px", color: songTheme.textMuted, fontWeight: "600", textTransform: "uppercase" }}>Favorite Mood</span>
                   <span style={{ fontSize: "16px", fontWeight: "700", color: songTheme.textColor }}>{listeningStats.topMood ? `${AVAILABLE_MOODS.find(m => m.id === listeningStats.topMood)?.emoji || ''} ${listeningStats.topMood}` : "—"}</span>
                   <span style={{ fontSize: "11px", color: songTheme.textMuted }}>most listened vibe</span>
@@ -9522,21 +9562,21 @@ export default function App() {
 
               {/* 4 Metrics Grid */}
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "20px" }}>
-                <div style={{ background: songTheme.rowBg, border: songTheme.rowBorder, borderRadius: "14px", padding: "14px", display: "flex", flexDirection: "column", gap: "4px" }}>
+                <div className="glass-row" style={{ ...songTheme.rowStyle, padding: "14px", display: "flex", flexDirection: "column", gap: "4px" }}>
                   <span style={{ fontSize: "10px", color: songTheme.textMuted, fontWeight: "600", textTransform: "uppercase" }}>Time Listened</span>
                   <span style={{ fontSize: "20px", fontWeight: "800", color: COLORS.spotifyGreen }}>{listeningStats.formattedTime}</span>
                 </div>
-                <div style={{ background: songTheme.rowBg, border: songTheme.rowBorder, borderRadius: "14px", padding: "14px", display: "flex", flexDirection: "column", gap: "4px" }}>
+                <div className="glass-row" style={{ ...songTheme.rowStyle, padding: "14px", display: "flex", flexDirection: "column", gap: "4px" }}>
                   <span style={{ fontSize: "10px", color: songTheme.textMuted, fontWeight: "600", textTransform: "uppercase" }}>Total Plays</span>
-                  <span style={{ fontSize: "20px", fontWeight: "800", color: COLORS.primary }}>{listeningStats.totalPlays}</span>
+                  <span style={{ fontSize: "20px", fontWeight: "800", color: songTheme.textColor }}>{listeningStats.totalPlays}</span>
                   <span style={{ fontSize: "10px", color: songTheme.textMuted }}>songs played</span>
                 </div>
-                <div style={{ background: songTheme.rowBg, border: songTheme.rowBorder, borderRadius: "14px", padding: "14px", display: "flex", flexDirection: "column", gap: "4px" }}>
+                <div className="glass-row" style={{ ...songTheme.rowStyle, padding: "14px", display: "flex", flexDirection: "column", gap: "4px" }}>
                   <span style={{ fontSize: "10px", color: songTheme.textMuted, fontWeight: "600", textTransform: "uppercase" }}>Top Artist</span>
                   <span style={{ fontSize: "14px", fontWeight: "700", color: songTheme.textColor, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{listeningStats.topArtist || "—"}</span>
                   <span style={{ fontSize: "10px", color: songTheme.textMuted }}>{listeningStats.topArtistPlays > 0 ? `${listeningStats.topArtistPlays} plays` : "No plays yet"}</span>
                 </div>
-                <div style={{ background: songTheme.rowBg, border: songTheme.rowBorder, borderRadius: "14px", padding: "14px", display: "flex", flexDirection: "column", gap: "4px" }}>
+                <div className="glass-row" style={{ ...songTheme.rowStyle, padding: "14px", display: "flex", flexDirection: "column", gap: "4px" }}>
                   <span style={{ fontSize: "10px", color: songTheme.textMuted, fontWeight: "600", textTransform: "uppercase" }}>Favorite Mood</span>
                   <span style={{ fontSize: "14px", fontWeight: "700", color: songTheme.textColor }}>{listeningStats.topMood ? `${AVAILABLE_MOODS.find(m => m.id === listeningStats.topMood)?.emoji || ''} ${listeningStats.topMood}` : "—"}</span>
                   <span style={{ fontSize: "10px", color: songTheme.textMuted }}>most listened</span>
@@ -9574,12 +9614,12 @@ export default function App() {
             <h2 style={{ margin: "0 0 24px 0", fontSize: "20px", display: "flex", alignItems: "center", gap: "10px", color: songTheme.textColor, fontWeight: "800", letterSpacing: "-0.3px" }}><Moon color={songTheme.textColor} size={22} /> Sleep Timer</h2>
             <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
               {[5, 10, 20, 30, 60, 120].map(mins => (
-                <div key={mins} onClick={() => handleSetSleepTimer(mins)} className="glass-row hover-effect" style={{ width: "100%", padding: "14px 16px", borderRadius: "14px", color: songTheme.textColor, fontWeight: "700", cursor: "pointer", textAlign: "left", background: songTheme.rowBg, border: songTheme.rowBorder, transition: "all 0.2s" }}>
+                <div key={mins} onClick={() => handleSetSleepTimer(mins)} className="glass-row hover-effect" style={{ width: "100%", padding: "14px 16px", color: songTheme.textColor, fontWeight: "700", cursor: "pointer", textAlign: "left", ...songTheme.rowStyle, transition: "all 0.2s" }}>
                   {mins === 60 ? "1 hour" : mins === 120 ? "2 hours" : `${mins} minutes`}
                 </div>
               ))}
-              <div style={{ margin: "8px 0", height: "1px", background: isDarkMode ? "rgba(255, 255, 255, 0.12)" : "rgba(26, 43, 76, 0.12)" }} />
-              <button onClick={() => handleSetSleepTimer(0)} className={sleepTimerTarget ? "hover-effect" : "glass-row"} style={{ width: "100%", padding: "14px", borderRadius: "14px", background: sleepTimerTarget ? (isDarkMode ? "rgba(239, 68, 68, 0.25)" : "#ffebee") : (isDarkMode ? "rgba(255, 255, 255, 0.04)" : "rgba(26, 43, 76, 0.04)"), border: sleepTimerTarget ? (isDarkMode ? "1px solid rgba(239, 68, 68, 0.5)" : "1px solid #ffcdd2") : (isDarkMode ? "1px solid rgba(255, 255, 255, 0.06)" : "1px solid rgba(26, 43, 76, 0.08)"), color: sleepTimerTarget ? (isDarkMode ? "#ff7b7b" : "#d32f2f") : songTheme.textMuted, fontWeight: "bold", cursor: "pointer", textAlign: "left" }}>
+              <div style={{ margin: "8px 0", height: "1px", background: isDarkMode ? "rgba(255, 255, 255, 0.14)" : "rgba(14, 29, 47, 0.14)" }} />
+              <button onClick={() => handleSetSleepTimer(0)} className="glass-row hover-effect" style={{ width: "100%", padding: "14px", ...(sleepTimerTarget ? { background: isDarkMode ? "rgba(239, 68, 68, 0.25)" : "#ffebee", border: isDarkMode ? "1px solid rgba(239, 68, 68, 0.5)" : "1px solid #ffcdd2", borderRadius: "18px" } : songTheme.rowStyle), color: sleepTimerTarget ? (isDarkMode ? "#ff7b7b" : "#d32f2f") : songTheme.textMuted, fontWeight: "bold", cursor: "pointer", textAlign: "left" }}>
                 Turn off timer
               </button>
             </div>
@@ -9670,11 +9710,10 @@ export default function App() {
 
             {/* Toggle Switch Card */}
             <div
+              className="glass-row"
               style={{
                 padding: "16px",
-                borderRadius: "16px",
-                background: songTheme.rowBg,
-                border: songTheme.rowBorder,
+                ...songTheme.rowStyle,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
@@ -9740,11 +9779,10 @@ export default function App() {
               <div className="fade-enter" style={{ display: "flex", flexDirection: "column", gap: "16px", marginBottom: "20px" }}>
                 {/* Duration Value Box */}
                 <div
+                  className="glass-row"
                   style={{
                     padding: "16px",
-                    borderRadius: "16px",
-                    background: songTheme.rowBg,
-                    border: songTheme.rowBorder
+                    ...songTheme.rowStyle
                   }}
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
@@ -9799,16 +9837,22 @@ export default function App() {
                           }}
                           style={{
                             padding: "6px 0",
-                            borderRadius: "8px",
-                            border: isSel ? `1px solid ${COLORS.spotifyGreen}` : (isDarkMode ? "1px solid rgba(255,255,255,0.1)" : "1px solid rgba(26,43,76,0.1)"),
-                            background: isSel ? "rgba(29, 185, 84, 0.2)" : "transparent",
+                            borderRadius: "12px",
+                            ...(isSel ? {
+                              border: `1px solid ${COLORS.spotifyGreen}`,
+                              background: "rgba(29, 185, 84, 0.25)",
+                              boxShadow: "inset 0 1px 1px rgba(255,255,255,0.35), 0 4px 12px rgba(29,185,84,0.28)"
+                            } : {
+                              ...songTheme.rowStyle,
+                              borderRadius: "12px"
+                            }),
                             color: isSel ? COLORS.spotifyGreen : songTheme.textColor,
                             fontSize: "12px",
                             fontWeight: isSel ? "800" : "600",
                             cursor: "pointer",
                             transition: "all 0.15s ease"
                           }}
-                          className="hover-effect"
+                          className="glass-row hover-effect"
                         >
                           {sec}s
                         </button>
@@ -9819,11 +9863,10 @@ export default function App() {
 
                 {/* Visual Representation of Overlapping Audio Waves */}
                 <div
+                  className="glass-row"
                   style={{
                     padding: "14px 16px",
-                    borderRadius: "16px",
-                    background: isDarkMode ? "rgba(0,0,0,0.3)" : "rgba(255,255,255,0.6)",
-                    border: songTheme.rowBorder,
+                    ...songTheme.rowStyle,
                     display: "flex",
                     flexDirection: "column",
                     gap: "8px"
@@ -9969,7 +10012,7 @@ export default function App() {
             {jamRoomId ? (
               <div style={{ marginTop: "20px", display: "flex", flexDirection: "column", gap: "16px" }}>
                 {/* Active Session Info Box */}
-                <div style={{ background: songTheme.rowBg, border: songTheme.rowBorder, borderRadius: "16px", padding: "16px", textAlign: "center" }}>
+                <div className="glass-row" style={{ ...songTheme.rowStyle, padding: "16px", textAlign: "center" }}>
                   <div style={{ fontSize: "11px", fontWeight: "700", textTransform: "uppercase", letterSpacing: "1px", color: "#4ade80", marginBottom: "6px", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
                     <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#4ade80", boxShadow: "0 0 8px #4ade80" }} />
                     {isJamHost ? "Host • Shared Jam Session" : (jamHostName ? `Jam Session with ${jamHostName}` : "Shared Jam Session")}
@@ -10019,13 +10062,11 @@ export default function App() {
                         triggerToast("Jam link copied to clipboard!");
                       });
                     }}
-                    className="hover-effect"
+                    className="glass-row hover-effect"
                     title="Copy Link"
                     style={{
                       padding: "12px",
-                      borderRadius: "12px",
-                      background: songTheme.rowBg,
-                      border: songTheme.rowBorder,
+                      ...songTheme.rowStyle,
                       color: songTheme.textColor,
                       cursor: "pointer",
                       display: "flex",
@@ -10105,16 +10146,15 @@ export default function App() {
                     placeholder="Enter 6-char Code"
                     maxLength={10}
                     disabled={isCheckingJamCode}
-                    className="jam-code-input"
+                    className="jam-code-input glass-row"
                     style={{
                       flex: 1,
                       minWidth: 0,
                       boxSizing: "border-box",
                       padding: "12px 14px",
-                      borderRadius: "12px",
-                      background: songTheme.rowBg,
-                      border: jamJoinError ? "1px solid #ef4444" : songTheme.rowBorder,
-                      color: isDarkMode ? "#FFFFFF" : "#1A2B4C",
+                      ...songTheme.rowStyle,
+                      ...(jamJoinError ? { border: "1px solid #ef4444" } : {}),
+                      color: songTheme.textColor,
                       fontSize: "14px",
                       fontWeight: "700",
                       letterSpacing: "1px",
@@ -10125,16 +10165,25 @@ export default function App() {
                   <button
                     onClick={() => joinJamSession()}
                     disabled={!jamJoinCodeInput.trim() || isCheckingJamCode}
-                    className="hover-effect"
+                    className="glass-row hover-effect"
                     style={{
                       flexShrink: 0,
                       whiteSpace: "nowrap",
                       boxSizing: "border-box",
-                      padding: "12px 16px",
-                      borderRadius: "12px",
-                      background: jamJoinCodeInput.trim() && !isCheckingJamCode ? COLORS.primary : (isDarkMode ? "rgba(255,255,255,0.1)" : "rgba(26,43,76,0.08)"),
-                      border: "none",
-                      color: jamJoinCodeInput.trim() && !isCheckingJamCode ? COLORS.bgPanel : (isDarkMode ? "rgba(255,255,255,0.4)" : "rgba(26,43,76,0.4)"),
+                      padding: "12px 18px",
+                      ...(jamJoinCodeInput.trim() && !isCheckingJamCode
+                        ? {
+                            background: `linear-gradient(135deg, rgba(${songTheme.effRgb.r}, ${songTheme.effRgb.g}, ${songTheme.effRgb.b}, 0.85), rgba(${songTheme.lr}, ${songTheme.lg}, ${songTheme.lb}, 0.72))`,
+                            border: "1px solid rgba(255,255,255,0.45)",
+                            borderTop: "1px solid rgba(255,255,255,0.82)",
+                            boxShadow: songTheme.rowShadow,
+                            borderRadius: "18px",
+                            color: "#FFFFFF"
+                          }
+                        : {
+                            ...songTheme.rowStyle,
+                            color: songTheme.textMuted
+                          }),
                       fontWeight: "800",
                       fontSize: "13px",
                       cursor: jamJoinCodeInput.trim() && !isCheckingJamCode ? "pointer" : "default"
@@ -10176,27 +10225,27 @@ export default function App() {
         return (
           <div className={trackOptionsClosing ? "fade-exit" : "fade-enter"} style={{ position: "fixed", inset: 0, background: songTheme.modalOverlay, backdropFilter: "blur(18px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10005, padding: "20px" }} onClick={() => { openedFromTrackOptionsRef.current = false; setShowTrackOptionsModal(false); setTrackForOptions(null); }}>
             <div className={`${trackOptionsClosing ? 'pop-exit' : 'pop-enter'} custom-scrollbar`} style={{ background: songTheme.modalBg, backdropFilter: "blur(24px)", border: songTheme.modalBorder, padding: "28px 24px", borderRadius: "20px", width: "100%", maxWidth: "350px", position: "relative", maxHeight: "85vh", overflowY: "auto", boxShadow: songTheme.modalShadow, color: songTheme.textColor }} onClick={e => e.stopPropagation()}>
-              <button onClick={() => { openedFromTrackOptionsRef.current = false; setShowTrackOptionsModal(false); setTrackForOptions(null); }} style={{ position: "absolute", top: "16px", right: "16px", background: "none", border: "none", color: "#FFFFFF", cursor: "pointer" }} className="hover-effect"><X size={24} /></button>
+              <button onClick={() => { openedFromTrackOptionsRef.current = false; setShowTrackOptionsModal(false); setTrackForOptions(null); }} style={{ position: "absolute", top: "16px", right: "16px", background: "none", border: "none", color: songTheme.textColor, cursor: "pointer" }} className="hover-effect"><X size={24} /></button>
               
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginBottom: "20px", textAlign: "center" }}>
                 <div style={{ width: "120px", height: "120px", borderRadius: "16px", overflow: "hidden", marginBottom: "14px", boxShadow: isDarkMode ? "0 8px 24px rgba(0,0,0,0.5)" : "0 8px 24px rgba(26,43,76,0.15)", backgroundColor: COLORS.imageBg }}>
                   {targetTrackForOptions.poster_url ? <img src={targetTrackForOptions.poster_url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <ImageIcon size={32} color={COLORS.textMuted} />}
                 </div>
-                <h2 style={{ margin: "0", fontSize: "20px", fontWeight: "800", color: "#FFFFFF", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", width: "100%" }}>{targetTrackForOptions.title}</h2>
-                <div style={{ fontSize: "14px", color: "rgba(255, 255, 255, 0.7)", marginTop: "4px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", width: "100%" }}>{targetTrackForOptions.artist}</div>
+                <h2 style={{ margin: "0", fontSize: "20px", fontWeight: "800", color: songTheme.textColor, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", width: "100%" }}>{targetTrackForOptions.title}</h2>
+                <div style={{ fontSize: "14px", color: songTheme.textMuted, marginTop: "4px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", width: "100%" }}>{targetTrackForOptions.artist}</div>
               </div>
 
               {/* CHANGE MOOD / CATEGORY SELECTOR - EXCLUSIVE TO OWNER */}
               {isOwner && (
-                <div style={{ marginBottom: "16px", padding: "14px", background: songTheme.rowBg, border: songTheme.rowBorder, borderRadius: "14px" }}>
+                <div className="glass-row" style={{ marginBottom: "16px", padding: "14px", ...songTheme.rowStyle }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
                     <span style={{ fontSize: "12px", fontWeight: "700", textTransform: "uppercase", letterSpacing: "0.5px", color: songTheme.textMuted, display: "flex", alignItems: "center", gap: "6px" }}>
-                      Mood / Category <span style={{ fontSize: "10px", color: COLORS.primary, background: isDarkMode ? "rgba(255,255,255,0.08)" : "rgba(26,43,76,0.08)", padding: "1px 6px", borderRadius: "6px" }}>Owner</span>
+                      Mood / Category <span style={{ fontSize: "10px", color: songTheme.textColor, background: songTheme.rowBg, border: songTheme.rowBorder, padding: "1px 8px", borderRadius: "10px" }}>Owner</span>
                     </span>
                     {hasManualOverride && (
                       <button
                         onClick={() => handleSetSongMood(targetTrackForOptions.id, null)}
-                        style={{ background: "transparent", border: "none", color: COLORS.textMuted, fontSize: "11px", cursor: "pointer", textDecoration: "underline", padding: 0 }}
+                        style={{ background: "transparent", border: "none", color: songTheme.textMuted, fontSize: "11px", cursor: "pointer", textDecoration: "underline", padding: 0 }}
                       >
                         Reset to auto
                       </button>
@@ -10209,11 +10258,16 @@ export default function App() {
                         <button
                           key={m.id}
                           onClick={() => handleSetSongMood(targetTrackForOptions.id, m.id)}
-                          className="hover-effect"
+                          className="glass-row hover-effect"
                           style={{
-                            background: isSelected ? `${m.color}25` : (isDarkMode ? "rgba(255,255,255,0.06)" : "rgba(26,43,76,0.05)"),
-                            border: isSelected ? `2px solid ${m.color}` : `1px solid ${isDarkMode ? "rgba(255,255,255,0.08)" : "rgba(26,43,76,0.08)"}`,
-                            borderRadius: "10px",
+                            ...(isSelected ? {
+                              background: `radial-gradient(ellipse 46% 110% at 84% 8%, rgba(255,255,255,0.28) 0%, transparent 72%), linear-gradient(135deg, ${m.color}42 0%, ${m.color}22 100%)`,
+                              border: `1.5px solid ${m.color}`,
+                              boxShadow: `inset 0 1px 1px rgba(255,255,255,0.45), 0 4px 14px ${m.color}38`
+                            } : {
+                              ...songTheme.rowStyle
+                            }),
+                            borderRadius: "16px",
                             padding: "8px 10px",
                             display: "flex",
                             alignItems: "center",
@@ -10237,23 +10291,23 @@ export default function App() {
               )}
 
               <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                <div onClick={() => { openedFromTrackOptionsRef.current = true; setShowTrackArtistsModal(true); setShowTrackOptionsModal(false); }} className="glass-row hover-effect" style={{ width: "100%", padding: "12px 14px", color: songTheme.textColor, fontWeight: "bold", cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", gap: "12px", background: songTheme.rowBg, border: songTheme.rowBorder, borderRadius: "14px" }}>
+                <div onClick={() => { openedFromTrackOptionsRef.current = true; setShowTrackArtistsModal(true); setShowTrackOptionsModal(false); }} className="glass-row hover-effect" style={{ width: "100%", padding: "12px 14px", color: songTheme.textColor, fontWeight: "bold", cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", gap: "12px", ...songTheme.rowStyle }}>
                   <User size={18} /> Go to artists
                 </div>
-                <div onClick={() => { openedFromTrackOptionsRef.current = true; setSongForPlaylistModal(targetTrackForOptions); setShowTrackOptionsModal(false); }} className="glass-row hover-effect" style={{ width: "100%", padding: "12px 14px", color: songTheme.textColor, fontWeight: "bold", cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", gap: "12px", background: songTheme.rowBg, border: songTheme.rowBorder, borderRadius: "14px" }}>
+                <div onClick={() => { openedFromTrackOptionsRef.current = true; setSongForPlaylistModal(targetTrackForOptions); setShowTrackOptionsModal(false); }} className="glass-row hover-effect" style={{ width: "100%", padding: "12px 14px", color: songTheme.textColor, fontWeight: "bold", cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", gap: "12px", ...songTheme.rowStyle }}>
                   <FolderPlus size={18} /> Add to playlist
                 </div>
-                <div onClick={(e) => { openedFromTrackOptionsRef.current = false; addToQueue(targetTrackForOptions, e); setShowTrackOptionsModal(false); setTrackForOptions(null); }} className="glass-row hover-effect" style={{ width: "100%", padding: "12px 14px", color: songTheme.textColor, fontWeight: "bold", cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", gap: "12px", background: songTheme.rowBg, border: songTheme.rowBorder, borderRadius: "14px" }}>
+                <div onClick={(e) => { openedFromTrackOptionsRef.current = false; addToQueue(targetTrackForOptions, e); setShowTrackOptionsModal(false); setTrackForOptions(null); }} className="glass-row hover-effect" style={{ width: "100%", padding: "12px 14px", color: songTheme.textColor, fontWeight: "bold", cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", gap: "12px", ...songTheme.rowStyle }}>
                   <ListPlus size={18} /> Add to Queue
                 </div>
-                <div onClick={() => { openedFromTrackOptionsRef.current = true; if (isDesktopFullscreen) { setShowFullscreenQueueModal(true); } else { setShowQueue(true); if (isMobilePlayerOpen) setIsMobilePlayerOpen(true); } setShowTrackOptionsModal(false); setTrackForOptions(null); }} className="glass-row hover-effect" style={{ width: "100%", padding: "12px 14px", color: songTheme.textColor, fontWeight: "bold", cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", gap: "12px", background: songTheme.rowBg, border: songTheme.rowBorder, borderRadius: "14px" }}>
+                <div onClick={() => { openedFromTrackOptionsRef.current = true; if (isDesktopFullscreen) { setShowFullscreenQueueModal(true); } else { setShowQueue(true); if (isMobilePlayerOpen) setIsMobilePlayerOpen(true); } setShowTrackOptionsModal(false); setTrackForOptions(null); }} className="glass-row hover-effect" style={{ width: "100%", padding: "12px 14px", color: songTheme.textColor, fontWeight: "bold", cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", gap: "12px", ...songTheme.rowStyle }}>
                   <ListMusic size={18} /> Go to Queue
                 </div>
-                <div onClick={() => { openedFromTrackOptionsRef.current = false; setSelectedAlbum(targetTrackForOptions.album || targetTrackForOptions.artist); setSearchQuery(''); setViewedPlaylistId(null); setIsMobilePlayerOpen(false); setIsDesktopFullscreen(false); setShowTrackOptionsModal(false); setTrackForOptions(null); }} className="glass-row hover-effect" style={{ width: "100%", padding: "12px 14px", color: songTheme.textColor, fontWeight: "bold", cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", gap: "12px", background: songTheme.rowBg, border: songTheme.rowBorder, borderRadius: "14px" }}>
+                <div onClick={() => { openedFromTrackOptionsRef.current = false; setSelectedAlbum(targetTrackForOptions.album || targetTrackForOptions.artist); setSearchQuery(''); setViewedPlaylistId(null); setIsMobilePlayerOpen(false); setIsDesktopFullscreen(false); setShowTrackOptionsModal(false); setTrackForOptions(null); }} className="glass-row hover-effect" style={{ width: "100%", padding: "12px 14px", color: songTheme.textColor, fontWeight: "bold", cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", gap: "12px", ...songTheme.rowStyle }}>
                   <Disc size={18} /> Go to album
                 </div>
                 {currentTrack?.id === targetTrackForOptions.id && (
-                  <div onClick={() => { openedFromTrackOptionsRef.current = true; setShowSleepTimerModal(true); setShowTrackOptionsModal(false); }} className="glass-row hover-effect" style={{ width: "100%", padding: "12px 14px", color: songTheme.textColor, fontWeight: "bold", cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", gap: "12px", background: songTheme.rowBg, border: songTheme.rowBorder, borderRadius: "14px" }}>
+                  <div onClick={() => { openedFromTrackOptionsRef.current = true; setShowSleepTimerModal(true); setShowTrackOptionsModal(false); }} className="glass-row hover-effect" style={{ width: "100%", padding: "12px 14px", color: songTheme.textColor, fontWeight: "bold", cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", gap: "12px", ...songTheme.rowStyle }}>
                     <Clock size={18} /> Sleep timer
                   </div>
                 )}
@@ -10302,13 +10356,13 @@ export default function App() {
               onClick={e => e.stopPropagation()}
             >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "22px" }}>
-                <h2 style={{ margin: 0, fontSize: "20px", fontWeight: "800", color: "#FFFFFF", letterSpacing: "-0.3px" }}>Artists</h2>
+                <h2 style={{ margin: 0, fontSize: "20px", fontWeight: "800", color: songTheme.textColor, letterSpacing: "-0.3px" }}>Artists</h2>
                 <button
                   onClick={() => { openedFromTrackOptionsRef.current = false; setShowTrackArtistsModal(false); }}
                   style={{
-                    background: isDarkMode ? "rgba(255, 255, 255, 0.12)" : "rgba(255, 255, 255, 0.15)",
+                    background: isDarkMode ? "rgba(255, 255, 255, 0.12)" : "rgba(14, 29, 47, 0.08)",
                     border: "none",
-                    color: "#FFFFFF",
+                    color: songTheme.textColor,
                     width: "32px",
                     height: "32px",
                     borderRadius: "50%",
@@ -10339,16 +10393,14 @@ export default function App() {
                         setIsDesktopFullscreen(false);
                         setShowTrackArtistsModal(false);
                       }}
-                      className="hover-effect"
+                      className="glass-row hover-effect"
                       style={{
                         display: "flex",
                         alignItems: "center",
                         gap: "14px",
                         cursor: "pointer",
                         padding: "10px 14px",
-                        borderRadius: "14px",
-                        background: songTheme.rowBg,
-                        border: songTheme.rowBorder,
+                        ...songTheme.rowStyle,
                         transition: "all 0.2s ease"
                       }}
                     >
@@ -10389,15 +10441,15 @@ export default function App() {
                 color: songTheme.textColor
               }}
             >
-              <div style={{ width: "40px", height: "4px", background: isDarkMode ? "rgba(255,255,255,0.3)" : "rgba(255,255,255,0.4)", borderRadius: "2px", margin: "0 auto 20px" }} />
+              <div style={{ width: "40px", height: "4px", background: isDarkMode ? "rgba(255,255,255,0.3)" : "rgba(14,29,47,0.22)", borderRadius: "2px", margin: "0 auto 20px" }} />
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
-                <h2 style={{ margin: 0, fontSize: "20px", fontWeight: "800", color: "#FFFFFF" }}>Artists</h2>
+                <h2 style={{ margin: 0, fontSize: "20px", fontWeight: "800", color: songTheme.textColor }}>Artists</h2>
                 <button
                   onClick={() => { openedFromTrackOptionsRef.current = false; setShowTrackArtistsModal(false); }}
                   style={{
-                    background: isDarkMode ? "rgba(255, 255, 255, 0.12)" : "rgba(255, 255, 255, 0.15)",
+                    background: isDarkMode ? "rgba(255, 255, 255, 0.12)" : "rgba(14, 29, 47, 0.08)",
                     border: "none",
-                    color: "#FFFFFF",
+                    color: songTheme.textColor,
                     width: "32px",
                     height: "32px",
                     borderRadius: "50%",
@@ -10426,16 +10478,14 @@ export default function App() {
                         setIsDesktopFullscreen(false);
                         setShowTrackArtistsModal(false);
                       }}
-                      className="hover-effect"
+                      className="glass-row hover-effect"
                       style={{
                         display: "flex",
                         alignItems: "center",
                         gap: "14px",
                         cursor: "pointer",
                         padding: "10px 12px",
-                        borderRadius: "14px",
-                        background: songTheme.rowBg,
-                        border: songTheme.rowBorder
+                        ...songTheme.rowStyle
                       }}
                     >
                       <div style={{ width: "48px", height: "48px", borderRadius: "50%", overflow: "hidden", backgroundColor: isDarkMode ? "rgba(255,255,255,0.12)" : "rgba(26, 43, 76, 0.08)", flexShrink: 0 }}>
@@ -10596,20 +10646,20 @@ export default function App() {
       {renderSongForPlaylist && (
         <div className={songForPlaylistClosing ? "fade-exit" : "fade-enter"} style={{ position: "fixed", inset: 0, background: songTheme.modalOverlay, backdropFilter: "blur(18px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10005, padding: "20px" }} onClick={() => { openedFromTrackOptionsRef.current = false; setSongForPlaylistModal(null); }}>
           <div className={`${songForPlaylistClosing ? 'pop-exit' : 'pop-enter'} custom-scrollbar`} style={{ background: songTheme.modalBg, backdropFilter: "blur(24px)", border: songTheme.modalBorder, padding: "32px", borderRadius: "20px", width: "100%", maxWidth: "380px", position: "relative", maxHeight: "80vh", overflowY: "auto", boxShadow: songTheme.modalShadow, color: songTheme.textColor }} onClick={e => e.stopPropagation()}>
-            <button onClick={() => { openedFromTrackOptionsRef.current = false; setSongForPlaylistModal(null); }} style={{ position: "absolute", top: "16px", right: "16px", background: "none", border: "none", color: "#FFFFFF", cursor: "pointer" }} className="hover-effect"><X size={24} /></button>
-            <h2 style={{ margin: "0 0 8px 0", fontSize: "20px", display: "flex", alignItems: "center", gap: "10px", color: "#FFFFFF", fontWeight: "800" }}><FolderPlus color="#FFFFFF" size={22} /> Add to Playlist</h2>
-            <p style={{ margin: "0 0 20px 0", fontSize: "13px", color: "rgba(255, 255, 255, 0.7)" }}>"{safeSongForPlaylist?.title}"</p>
+            <button onClick={() => { openedFromTrackOptionsRef.current = false; setSongForPlaylistModal(null); }} style={{ position: "absolute", top: "16px", right: "16px", background: "none", border: "none", color: songTheme.textColor, cursor: "pointer" }} className="hover-effect"><X size={24} /></button>
+            <h2 style={{ margin: "0 0 8px 0", fontSize: "20px", display: "flex", alignItems: "center", gap: "10px", color: songTheme.textColor, fontWeight: "800" }}><FolderPlus color={songTheme.textColor} size={22} /> Add to Playlist</h2>
+            <p style={{ margin: "0 0 20px 0", fontSize: "13px", color: songTheme.textMuted }}>"{safeSongForPlaylist?.title}"</p>
             <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
               {userPlaylists.length > 0
                 ? userPlaylists.map(pl => (
-                    <button key={pl.id} onClick={() => { handleAddSongToPlaylist(pl.id, safeSongForPlaylist.id); openedFromTrackOptionsRef.current = false; setSongForPlaylistModal(null); }} className="glass-row hover-effect" style={{ width: "100%", padding: "14px 16px", borderRadius: "14px", color: songTheme.textColor, fontWeight: "bold", cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", gap: "12px", background: songTheme.rowBg, border: songTheme.rowBorder, transition: "all 0.2s" }}>
+                    <button key={pl.id} onClick={() => { handleAddSongToPlaylist(pl.id, safeSongForPlaylist.id); openedFromTrackOptionsRef.current = false; setSongForPlaylistModal(null); }} className="glass-row hover-effect" style={{ width: "100%", padding: "14px 16px", color: songTheme.textColor, fontWeight: "bold", cursor: "pointer", textAlign: "left", display: "flex", alignItems: "center", gap: "12px", ...songTheme.rowStyle, transition: "all 0.2s" }}>
                       <ListMusic size={18} color={songTheme.textColor} /> {pl.name}
                     </button>
                   ))
                 : (
                   <div style={{ textAlign: "center", padding: "16px 0" }}>
                     <p style={{ color: songTheme.textMuted, fontSize: "14px", margin: "0 0 16px 0" }}>You don't have any playlists yet.</p>
-                    <button onClick={() => { openedFromTrackOptionsRef.current = false; setSongForPlaylistModal(null); setShowPlaylistModal(true); }} style={{ background: isDarkMode ? "#FFFFFF" : "#1A2B4C", color: isDarkMode ? "#070B12" : "#FFFFFF", border: "none", borderRadius: "12px", padding: "12px 20px", fontWeight: "bold", cursor: "pointer" }} className="hover-effect">
+                    <button onClick={() => { openedFromTrackOptionsRef.current = false; setSongForPlaylistModal(null); setShowPlaylistModal(true); }} style={{ padding: "12px 20px" }} className="glass-btn-primary hover-effect">
                       Create a Playlist
                     </button>
                   </div>
@@ -12414,17 +12464,15 @@ export default function App() {
                 >
                   {/* Card 1: Credits */}
                   <div
+                    className="glass-row"
                     style={{
-                      background: isDarkMode ? "rgba(18, 22, 32, 0.7)" : "rgba(255, 255, 255, 0.82)",
+                      ...songTheme.rowStyle,
                       backdropFilter: "blur(20px)",
-                      borderRadius: "14px",
                       padding: "16px 20px",
-                      border: isDarkMode ? (dominantRgb ? `1px solid rgba(${dominantRgb.r}, ${dominantRgb.g}, ${dominantRgb.b}, 0.22)` : "1px solid rgba(255,255,255,0.08)") : (dominantRgb ? `1px solid rgba(${dominantRgb.r}, ${dominantRgb.g}, ${dominantRgb.b}, 0.18)` : "1px solid rgba(26, 43, 76, 0.1)"),
                       display: "flex",
                       flexDirection: "column",
                       justifyContent: "space-between",
-                      minHeight: "92px",
-                      boxShadow: isDarkMode ? (dominantRgb ? `0 8px 24px rgba(0,0,0,0.35), 0 0 20px rgba(${dominantRgb.r}, ${dominantRgb.g}, ${dominantRgb.b}, 0.08)` : "0 8px 24px rgba(0,0,0,0.3)") : "0 8px 24px rgba(26, 43, 76, 0.08)"
+                      minHeight: "92px"
                     }}
                   >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -12459,17 +12507,15 @@ export default function App() {
 
                   {/* Card 2: Next in queue */}
                   <div
+                    className="glass-row"
                     style={{
-                      background: isDarkMode ? "rgba(18, 22, 32, 0.7)" : "rgba(255, 255, 255, 0.82)",
+                      ...songTheme.rowStyle,
                       backdropFilter: "blur(20px)",
-                      borderRadius: "14px",
                       padding: "16px 20px",
-                      border: isDarkMode ? (dominantRgb ? `1px solid rgba(${dominantRgb.r}, ${dominantRgb.g}, ${dominantRgb.b}, 0.22)` : "1px solid rgba(255,255,255,0.08)") : (dominantRgb ? `1px solid rgba(${dominantRgb.r}, ${dominantRgb.g}, ${dominantRgb.b}, 0.18)` : "1px solid rgba(26, 43, 76, 0.1)"),
                       display: "flex",
                       flexDirection: "column",
                       justifyContent: "space-between",
-                      minHeight: "92px",
-                      boxShadow: isDarkMode ? (dominantRgb ? `0 8px 24px rgba(0,0,0,0.35), 0 0 20px rgba(${dominantRgb.r}, ${dominantRgb.g}, ${dominantRgb.b}, 0.08)` : "0 8px 24px rgba(0,0,0,0.3)") : "0 8px 24px rgba(26, 43, 76, 0.08)"
+                      minHeight: "92px"
                     }}
                   >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -12542,15 +12588,13 @@ export default function App() {
               >
                 {/* Centered Stem Mixer Card */}
                 <div
+                  className="glass-row"
                   style={{
                     width: "min(380px, 38vh)",
                     height: "min(380px, 38vh)",
-                    borderRadius: "16px",
                     overflow: "hidden",
-                    boxShadow: isDarkMode ? "0 24px 60px rgba(0,0,0,0.7), 0 4px 16px rgba(0,0,0,0.5)" : "0 24px 60px rgba(26,43,76,0.18), 0 4px 16px rgba(26,43,76,0.1)",
-                    backgroundColor: isDarkMode ? "rgba(18, 22, 32, 0.75)" : "rgba(255, 255, 255, 0.85)",
+                    ...songTheme.rowStyle,
                     backdropFilter: "blur(20px)",
-                    border: isDarkMode ? "1px solid rgba(255, 255, 255, 0.1)" : "1px solid rgba(26, 43, 76, 0.12)",
                     display: "flex",
                     flexDirection: "column",
                     alignItems: "center",
@@ -12577,17 +12621,15 @@ export default function App() {
                 >
                   {/* Card 1: Credits */}
                   <div
+                    className="glass-row"
                     style={{
-                      background: isDarkMode ? "rgba(18, 22, 32, 0.7)" : "rgba(255, 255, 255, 0.82)",
+                      ...songTheme.rowStyle,
                       backdropFilter: "blur(20px)",
-                      borderRadius: "14px",
                       padding: "16px 20px",
-                      border: isDarkMode ? (dominantRgb ? `1px solid rgba(${dominantRgb.r}, ${dominantRgb.g}, ${dominantRgb.b}, 0.22)` : "1px solid rgba(255,255,255,0.08)") : (dominantRgb ? `1px solid rgba(${dominantRgb.r}, ${dominantRgb.g}, ${dominantRgb.b}, 0.18)` : "1px solid rgba(26, 43, 76, 0.1)"),
                       display: "flex",
                       flexDirection: "column",
                       justifyContent: "space-between",
-                      minHeight: "92px",
-                      boxShadow: isDarkMode ? (dominantRgb ? `0 8px 24px rgba(0,0,0,0.35), 0 0 20px rgba(${dominantRgb.r}, ${dominantRgb.g}, ${dominantRgb.b}, 0.08)` : "0 8px 24px rgba(0,0,0,0.3)") : "0 8px 24px rgba(26, 43, 76, 0.08)"
+                      minHeight: "92px"
                     }}
                   >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -12620,17 +12662,15 @@ export default function App() {
 
                   {/* Card 2: Next in queue */}
                   <div
+                    className="glass-row"
                     style={{
-                      background: isDarkMode ? "rgba(18, 22, 32, 0.7)" : "rgba(255, 255, 255, 0.82)",
+                      ...songTheme.rowStyle,
                       backdropFilter: "blur(20px)",
-                      borderRadius: "14px",
                       padding: "16px 20px",
-                      border: isDarkMode ? (dominantRgb ? `1px solid rgba(${dominantRgb.r}, ${dominantRgb.g}, ${dominantRgb.b}, 0.22)` : "1px solid rgba(255,255,255,0.08)") : (dominantRgb ? `1px solid rgba(${dominantRgb.r}, ${dominantRgb.g}, ${dominantRgb.b}, 0.18)` : "1px solid rgba(26, 43, 76, 0.1)"),
                       display: "flex",
                       flexDirection: "column",
                       justifyContent: "space-between",
-                      minHeight: "92px",
-                      boxShadow: isDarkMode ? (dominantRgb ? `0 8px 24px rgba(0,0,0,0.35), 0 0 20px rgba(${dominantRgb.r}, ${dominantRgb.g}, ${dominantRgb.b}, 0.08)` : "0 8px 24px rgba(0,0,0,0.3)") : "0 8px 24px rgba(26, 43, 76, 0.08)"
+                      minHeight: "92px"
                     }}
                   >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
