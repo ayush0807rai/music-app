@@ -309,6 +309,11 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public String getAppVersion() {
+            return AppUpdateManager.getInstalledVersionName(MainActivity.this);
+        }
+
+        @JavascriptInterface
         public String consumePendingOAuthUrl() {
             String url = pendingOAuthUrl;
             pendingOAuthUrl = null;

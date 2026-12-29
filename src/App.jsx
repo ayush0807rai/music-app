@@ -941,6 +941,17 @@ export default function App() {
   };
 
   const isNativeApp = Capacitor.isNativePlatform();
+  const appVersionLabel = useMemo(() => {
+    const fallbackVer = "3.9";
+    if (isNativeApp) {
+      try {
+        const nativeVer = String(window.EuphonyNativeMedia?.getAppVersion?.() || "").replace(/^v/i, "").trim();
+        return `App v${nativeVer || fallbackVer}`;
+      } catch (e) {}
+      return `App v${fallbackVer}`;
+    }
+    return `Web v${fallbackVer}`;
+  }, [isNativeApp]);
   const COLORS = isDarkMode ? {
     bgBase: "#02103A",
     bgPanel: "#03195B",
@@ -10699,9 +10710,16 @@ export default function App() {
           }}
           title={isRefreshing ? "Refreshing Euphony..." : "Click Euphony to refresh"}
         >
-          <h1 style={{ margin: 0, fontSize: isDesktop ? (isWideDesktop ? "24px" : "20px") : "27px", color: COLORS.primary, fontWeight: "800", letterSpacing: isDesktop ? "-0.5px" : "-0.7px", lineHeight: 1 }}>
-            Euphony
-          </h1>
+          <span style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-start", lineHeight: 1 }}>
+            <h1 style={{ margin: 0, fontSize: isDesktop ? (isWideDesktop ? "24px" : "20px") : "27px", color: COLORS.primary, fontWeight: "800", letterSpacing: isDesktop ? "-0.5px" : "-0.7px", lineHeight: 1 }}>
+              Euphony
+            </h1>
+            {isDesktop && (
+              <span style={{ marginTop: "3px", fontSize: "10.5px", fontWeight: "600", letterSpacing: "0.04em", color: COLORS.textMuted, lineHeight: 1 }}>
+                {appVersionLabel}
+              </span>
+            )}
+          </span>
         </button>
         <div style={{ display: "flex", gap: isDesktop ? (isWideDesktop ? "12px" : "8px") : "6px", alignItems: "center", flexShrink: 0 }}>
           {isDesktop ? (
@@ -11168,7 +11186,10 @@ export default function App() {
               </div>
 
               <div style={{ flex: 1, minHeight: "16px" }} />
-              <div style={{ height: "1px", background: COLORS.border, margin: "8px 0 12px 0" }} />
+              <div style={{ padding: "2px 12px 6px 12px", fontSize: "11.5px", fontWeight: "600", letterSpacing: "0.03em", color: COLORS.textMuted, userSelect: "none" }}>
+                {appVersionLabel}
+              </div>
+              <div style={{ height: "1px", background: COLORS.border, margin: "4px 0 12px 0" }} />
 
               {/* LOG OUT */}
               <button
