@@ -43,7 +43,7 @@ export default defineConfig({
             options: {
               cacheName: 'euphony-cloudinary-images',
               expiration: {
-                maxEntries: 200,
+                maxEntries: 600,
                 maxAgeSeconds: 60 * 60 * 24 * 60 // 60 days
               },
               cacheableResponse: {

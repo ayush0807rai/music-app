@@ -99,7 +99,7 @@ const SortableSourceItem = ({ item, playSong, sourceName, isDarkMode = true }) =
         }}
       >
         <div onClick={(e) => { e.stopPropagation(); playSong(); }} style={{ width: "36px", height: "36px", borderRadius: "4px", overflow: "hidden", flexShrink: 0, backgroundColor: "#222", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-          {song.poster_url ? <img src={song.poster_url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", pointerEvents: "none" }} /> : <ImageIcon size={16} color="#888" />}
+          {song.poster_url ? <img src={getOptimizedPosterUrl(song.poster_url, 120)} onError={applyImgFallback(song.poster_url)} loading="lazy" decoding="async" alt="" style={{ width: "100%", height: "100%", objectFit: "cover", pointerEvents: "none" }} /> : <ImageIcon size={16} color="#888" />}
         </div>
         <div onClick={(e) => { e.stopPropagation(); playSong(); }} style={{ minWidth: 0, flex: 1, cursor: "pointer" }}>
           <div style={{ fontSize: "13px", fontWeight: "600", color: isDarkMode ? "#FFFFFF" : "#1A2B4C", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none" }}>{song.title}</div>
@@ -142,7 +142,7 @@ const SortableQueueItem = ({ song, index, activeId, playFromQueue, removeFromQue
         }}
       >
         <div onClick={(e) => { e.stopPropagation(); playFromQueue(index); }} style={{ width: "36px", height: "36px", borderRadius: "4px", overflow: "hidden", flexShrink: 0, backgroundColor: isDarkMode ? "#222" : "rgba(26,43,76,0.1)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-          {song.poster_url ? <img src={song.poster_url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", pointerEvents: "none" }} /> : <ImageIcon size={16} color={isDarkMode ? "#888" : "#64748B"} />}
+          {song.poster_url ? <img src={getOptimizedPosterUrl(song.poster_url, 120)} onError={applyImgFallback(song.poster_url)} loading="lazy" decoding="async" alt="" style={{ width: "100%", height: "100%", objectFit: "cover", pointerEvents: "none" }} /> : <ImageIcon size={16} color={isDarkMode ? "#888" : "#64748B"} />}
         </div>
         <div onClick={(e) => { e.stopPropagation(); playFromQueue(index); }} style={{ minWidth: 0, flex: 1, cursor: "pointer" }}>
           <div style={{ fontSize: "13px", fontWeight: "600", color: isDarkMode ? "#FFFFFF" : "#1A2B4C", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none" }}>{song.title}</div>
@@ -479,6 +479,32 @@ const getCdnUrl = (url) => {
   return url;
 };
 
+const getOptimizedPosterUrl = (url, maxDim = 120) => {
+  if (!url || typeof url !== 'string') return url;
+  if (url.includes('res.cloudinary.com') && url.includes('/image/upload/') && !url.includes('/w_')) {
+    return url.replace('/image/upload/', `/image/upload/w_${maxDim},h_${maxDim},c_fill,f_auto,q_auto/`);
+  }
+  return url;
+};
+
+const getOptimizedCoverUrl = (url, maxDim = 640) => {
+  if (!url || typeof url !== 'string') return url;
+  if (url.includes('res.cloudinary.com') && url.includes('/image/upload/') && !url.includes('/w_')) {
+    return url.replace('/image/upload/', `/image/upload/w_${maxDim},c_limit,f_auto,q_auto/`);
+  }
+  return url;
+};
+
+const applyImgFallback = (rawUrl) => (e) => {
+  const img = e?.currentTarget;
+  if (!img || !rawUrl) return;
+  if (img.dataset.fallbackTried !== '1') {
+    img.dataset.fallbackTried = '1';
+    if (img.src !== rawUrl) {
+      img.src = rawUrl;
+    }
+  }
+};
 // Smooth cubic-bezier curve evaluator matching CSS cubic-bezier(0.25, 1, 0.5, 1)
 const cubicBezierEasing = (p1x, p1y, p2x, p2y) => {
   return (progress) => {
@@ -2417,8 +2443,9 @@ export default function App() {
       adjacentTracks.forEach((adjTrack) => {
         try {
           const rawUrl = adjTrack.poster_url;
+          const coverUrl = getOptimizedCoverUrl(rawUrl, 640);
           const fullImg = new Image();
-          fullImg.src = rawUrl;
+          fullImg.src = coverUrl;
           fullImg.decode?.().catch(() => {});
           const thumbUrl = getBackdropThumbUrl(rawUrl);
           if (thumbUrl && thumbUrl !== rawUrl) {
@@ -2429,7 +2456,7 @@ export default function App() {
           cleanups.push(extractAndCacheDominantColor(adjTrack, null, false));
         } catch (_) {}
       });
-    }, 180);
+    }, 650);
     return () => {
       clearTimeout(timer);
       cleanups.forEach((fn) => { try { fn?.(); } catch (_) {} });
@@ -4162,8 +4189,20 @@ export default function App() {
         }
 
         // Screen-off background audio safety:
-        // Pre-buffer upcoming track to local disk via native audio timer so next song never stops midway
-        if (time >= 8 && isPlaying) {
+        // Only pre-buffer upcoming track once active song is playing smoothly with >= 20s buffered headroom
+        let activeBufferedAhead = 0;
+        try {
+          const b = audioEl?.buffered;
+          if (b && b.length > 0) {
+            for (let i = 0; i < b.length; i++) {
+              if (b.start(i) <= time + 0.5 && b.end(i) >= time) {
+                activeBufferedAhead = Math.max(0, b.end(i) - time);
+                break;
+              }
+            }
+          }
+        } catch (_) {}
+        if (time >= 15 && isPlaying && audioEl?.readyState >= 3 && activeBufferedAhead >= 20) {
           const upcoming = getNextTwoUpcomingTracks();
           if (upcoming[0]?.url && upcoming[0].id !== nextTrackPreloadAttemptedRef.current) {
             nextTrackPreloadAttemptedRef.current = upcoming[0].id;
@@ -4174,7 +4213,7 @@ export default function App() {
             if (upcoming[0]?.poster_url) {
               try {
                 const preImg = new Image();
-                preImg.src = upcoming[0].poster_url;
+                preImg.src = getOptimizedCoverUrl(upcoming[0].poster_url, 640);
               } catch (e) {}
             }
           }
@@ -4715,7 +4754,7 @@ export default function App() {
     if (track?.poster_url) {
       try {
         const preImg = new Image();
-        preImg.src = track.poster_url;
+        preImg.src = getOptimizedCoverUrl(track.poster_url, 640);
         preImg.decode?.().catch(() => {});
         const thumbUrl = getBackdropThumbUrl(track.poster_url);
         if (thumbUrl !== track.poster_url) {
@@ -7279,7 +7318,8 @@ export default function App() {
         {isTransitioning && outgoingPoster && (
           <img
             key={`out-cover-${outgoingTrackForArt?.id || outgoingPoster}`}
-            src={outgoingPoster}
+            src={getOptimizedCoverUrl(outgoingPoster, 640)}
+            onError={applyImgFallback(outgoingPoster)}
             alt=""
             loading="eager"
             decoding="async"
@@ -7298,31 +7338,54 @@ export default function App() {
             }}
           />
         )}
-        {/* Current Poster Layer */}
+        {/* Current Poster Fast Thumbnail Underlay + High-Res Foreground */}
         {currentPoster ? (
-          <img
-            key={`cover-${currentTrack?.id || currentPoster}`}
-            src={currentPoster}
-            alt=""
-            loading="eager"
-            decoding="async"
-            style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
-              zIndex: 2,
-              willChange: "transform, opacity",
-              transform: "translate3d(0, 0, 0)",
-              backfaceVisibility: "hidden",
-              pointerEvents: "none",
-              ...(isTransitioning ? {
-                animation: `${inAnimName} ${animSecs}s cubic-bezier(0.22, 1, 0.36, 1) both`
-              } : {})
-            }}
-          />
+          <>
+            {getBackdropThumbUrl(currentPoster) !== currentPoster && (
+              <img
+                key={`thumb-cover-${currentTrack?.id || currentPoster}`}
+                src={getBackdropThumbUrl(currentPoster)}
+                alt=""
+                loading="eager"
+                decoding="async"
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  zIndex: 1,
+                  pointerEvents: "none"
+                }}
+              />
+            )}
+            <img
+              key={`cover-${currentTrack?.id || currentPoster}`}
+              src={getOptimizedCoverUrl(currentPoster, 640)}
+              onError={applyImgFallback(currentPoster)}
+              alt=""
+              loading="eager"
+              decoding="async"
+              fetchPriority="high"
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                width: "100%",
+                height: "100%",
+                objectFit: "cover",
+                zIndex: 2,
+                willChange: "transform, opacity",
+                transform: "translate3d(0, 0, 0)",
+                backfaceVisibility: "hidden",
+                pointerEvents: "none",
+                ...(isTransitioning ? {
+                  animation: `${inAnimName} ${animSecs}s cubic-bezier(0.22, 1, 0.36, 1) both`
+                } : {})
+              }}
+            />
+          </>
         ) : (
           <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", zIndex: 2 }}>
             <ImageIcon size={fallbackSize} color={COLORS.textMuted} />
@@ -7866,13 +7929,13 @@ export default function App() {
     );
     if (validPosters.length < 4) return (
       <div style={{ width: size, height: size, borderRadius: "4px", overflow: "hidden", flexShrink: 0 }}>
-        <img src={validPosters[0]} alt="Cover" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        <img src={getOptimizedPosterUrl(validPosters[0], 120)} onError={applyImgFallback(validPosters[0])} loading="lazy" decoding="async" alt="Cover" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
       </div>
     );
     return (
       <div style={{ width: size, height: size, display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "1fr 1fr", gap: "1px", borderRadius: "4px", overflow: "hidden", backgroundColor: COLORS.imageBg, padding: "1px", flexShrink: 0 }}>
         {validPosters.slice(0, 4).map((url, i) => (
-          <img key={i} src={url} alt={`Cover ${i}`} style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "2px" }} />
+          <img key={i} src={getOptimizedPosterUrl(url, 120)} onError={applyImgFallback(url)} loading="lazy" decoding="async" alt={`Cover ${i}`} style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "2px" }} />
         ))}
       </div>
     );
@@ -7914,7 +7977,7 @@ export default function App() {
     if (currentSongs.length < 4 || validPosters.length < 4) {
       return (
         <div style={{ width: size, height: size, borderRadius: "12px", overflow: "hidden", boxShadow: "0 12px 24px rgba(26,43,76,0.15)", flexShrink: 0 }}>
-          <img src={validPosters[0]} alt="Cover" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          <img src={getOptimizedPosterUrl(validPosters[0], 360)} onError={applyImgFallback(validPosters[0])} loading="eager" decoding="async" alt="Cover" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
         </div>
       );
     }
@@ -7922,7 +7985,7 @@ export default function App() {
     return (
       <div style={{ width: size, height: size, display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "1fr 1fr", gap: "4px", borderRadius: "12px", overflow: "hidden", backgroundColor: COLORS.imageBg, padding: "4px", boxShadow: "0 12px 24px rgba(26,43,76,0.15)", flexShrink: 0 }}>
         {validPosters.slice(0, 4).map((url, i) => (
-          <img key={i} src={url} alt={`Cover ${i}`} style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "8px" }} />
+          <img key={i} src={getOptimizedPosterUrl(url, 200)} onError={applyImgFallback(url)} loading="eager" decoding="async" alt={`Cover ${i}`} style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "8px" }} />
         ))}
       </div>
     );
@@ -8248,8 +8311,7 @@ export default function App() {
           transform: translateZ(0);
         }
         .song-row-deferred {
-          content-visibility: auto;
-          contain-intrinsic-size: auto none auto 68px;
+          contain: layout style;
         }
         
         .loop-audio-fix { pointer-events: none; }
@@ -11014,7 +11076,7 @@ export default function App() {
                               <span style={{ color: isSelected ? COLORS.primary : COLORS.textMuted, fontSize: "14px", fontWeight: isSelected ? "bold" : "normal" }}>{index + 1}</span>
                               <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0, paddingRight: "8px" }}>
                                 <div style={{ width: isWideDesktop ? "44px" : "40px", height: isWideDesktop ? "44px" : "40px", borderRadius: "6px", backgroundColor: COLORS.imageBg, overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                                  {track.poster_url ? <img src={track.poster_url} alt="" loading="lazy" decoding="async" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <ImageIcon size={20} color={COLORS.textMuted} />}
+                                  {track.poster_url ? <img src={getOptimizedPosterUrl(track.poster_url, 120)} onError={applyImgFallback(track.poster_url)} loading={index < 20 ? "eager" : "lazy"} decoding="async" fetchPriority={index < 12 ? "auto" : "low"} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <ImageIcon size={20} color={COLORS.textMuted} />}
                                 </div>
                                 <div style={{ minWidth: 0, flex: 1 }}>
                                   <div style={{ fontSize: isWideDesktop ? "15px" : "14px", fontWeight: isSelected ? "bold" : "600", color: isSelected ? COLORS.spotifyGreen : COLORS.primary, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{track.title}</div>
@@ -11109,12 +11171,17 @@ export default function App() {
                           <div style={{ width: "100%", aspectRatio: "1/1", borderRadius: "16px", overflow: "hidden", backgroundColor: COLORS.imageBg, boxShadow: "0 4px 12px rgba(0,0,0,0.3)" }}>
                             {artist.image_url ? (
                                <img 
-                                 src={artist.image_url} 
+                                 src={getOptimizedPosterUrl(artist.image_url, 280)} 
                                  alt={artist.name} 
                                  loading="lazy"
                                  decoding="async"
                                  style={{ width: "100%", height: "100%", objectFit: "cover" }} 
                                  onError={(e) => {
+                                   if (e.target.dataset.fallbackTried !== '1' && e.target.src !== artist.image_url) {
+                                     e.target.dataset.fallbackTried = '1';
+                                     e.target.src = artist.image_url;
+                                     return;
+                                   }
                                    e.target.onerror = null;
                                    e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(artist.name)}&background=2A1B38&color=fff&size=256`;
                                  }}
@@ -11174,12 +11241,17 @@ export default function App() {
                               }}
                             >
                               <img
-                                src={headerImage}
+                                src={getOptimizedPosterUrl(headerImage, 200)}
                                 alt={selectedArtist || selectedAlbum || "Artist"}
                                 loading="eager"
                                 decoding="async"
                                 style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
                                 onError={(e) => {
+                                  if (e.currentTarget.dataset.fallbackTried !== '1' && e.currentTarget.src !== headerImage) {
+                                    e.currentTarget.dataset.fallbackTried = '1';
+                                    e.currentTarget.src = headerImage;
+                                    return;
+                                  }
                                   e.currentTarget.style.display = "none";
                                   if (e.currentTarget.parentElement) {
                                     e.currentTarget.parentElement.style.display = "none";
@@ -11318,7 +11390,7 @@ export default function App() {
                           <span style={{ color: isSelected ? COLORS.primary : COLORS.textMuted, fontSize: "14px", fontWeight: isSelected ? "bold" : "normal" }}>{index + 1}</span>
                           <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0, paddingRight: "8px" }}>
                             <div style={{ width: isWideDesktop ? "48px" : "40px", height: isWideDesktop ? "48px" : "40px", borderRadius: "6px", backgroundColor: COLORS.imageBg, overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                              {track.poster_url ? <img src={track.poster_url} alt="" loading="lazy" decoding="async" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <ImageIcon size={20} color={COLORS.textMuted} />}
+                              {track.poster_url ? <img src={getOptimizedPosterUrl(track.poster_url, 120)} onError={applyImgFallback(track.poster_url)} loading={index < 20 ? "eager" : "lazy"} decoding="async" fetchPriority={index < 12 ? "auto" : "low"} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <ImageIcon size={20} color={COLORS.textMuted} />}
                             </div>
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div style={{ fontSize: isWideDesktop ? "16px" : "14px", fontWeight: isSelected ? "bold" : "600", color: isSelected ? COLORS.spotifyGreen : COLORS.primary, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{track.title}</div>
