@@ -166,7 +166,7 @@ public class MainActivity extends BridgeActivity {
             if (webView != null) {
                 WebSettings settings = webView.getSettings();
                 settings.setMediaPlaybackRequiresUserGesture(false);
-                webView.setBackgroundColor(Color.parseColor("#121A2F"));
+                webView.setBackgroundColor(Color.parseColor("#03195B"));
                 webView.addJavascriptInterface(new NativeMediaBridge(), "EuphonyNativeMedia");
                 webView.postDelayed(this::injectSafeAreaInsets, 400);
                 webView.postDelayed(this::injectSafeAreaInsets, 1200);

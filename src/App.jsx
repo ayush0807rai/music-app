@@ -834,7 +834,7 @@ export default function App() {
     localStorage.setItem("euphony_dark_mode", isDarkMode);
 
     const applyThemeToSystem = async () => {
-      const bgColor = isDarkMode ? (Capacitor.isNativePlatform() ? "#121A2F" : "#0C1324") : "#F3F0E6";
+      const bgColor = isDarkMode ? "#03195B" : "#F3F0E6";
 
       // 1. Update HTML meta theme-color for web browsers & PWA
       try {
@@ -884,18 +884,18 @@ export default function App() {
 
   const isNativeApp = Capacitor.isNativePlatform();
   const COLORS = isDarkMode ? {
-    bgBase: isNativeApp ? "#121A2F" : "#0C1324",
-    bgPanel: isNativeApp ? "#1A2B4C" : "#111C35",
+    bgBase: "#02103A",
+    bgPanel: "#03195B",
     primary: "#F3F0E6",
     textMain: "#F3F0E6",
-    textMuted: "rgba(243, 240, 230, 0.6)",
-    border: "rgba(243, 240, 230, 0.12)",
-    hover: "rgba(243, 240, 230, 0.06)",
+    textMuted: "rgba(220, 232, 255, 0.68)",
+    border: "rgba(110, 175, 255, 0.24)",
+    hover: "rgba(25, 81, 252, 0.16)",
     spotifyGreen: "#1DB954",
-    invertedMuted: "rgba(18, 26, 47, 0.4)",
-    invertedShadow: "rgba(18, 26, 47, 0.6)",
-    invertedShadowStrong: "rgba(18, 26, 47, 0.8)",
-    heroTop: isNativeApp ? "#233B6E" : "#18294D",
+    invertedMuted: "rgba(3, 25, 91, 0.45)",
+    invertedShadow: "rgba(2, 12, 48, 0.65)",
+    invertedShadowStrong: "rgba(2, 10, 40, 0.85)",
+    heroTop: "#0B2CB1",
     imageBg: "rgba(255, 255, 255, 0.1)"
   } : {
     bgBase: "#F3F0E6",
@@ -8532,34 +8532,34 @@ export default function App() {
         .loop-audio-fix { pointer-events: none; }
         
         .glass-panel {
-          background: ${isDarkMode ? "rgba(255, 255, 255, 0.07)" : "rgba(0, 0, 0, 0.12)"};
+          background: ${isDarkMode ? "linear-gradient(180deg, rgba(25, 81, 252, 0.22) 0%, rgba(11, 44, 177, 0.34) 35%, rgba(3, 25, 91, 0.92) 100%)" : "rgba(0, 0, 0, 0.12)"};
           backdrop-filter: blur(24px) saturate(200%);
           -webkit-backdrop-filter: blur(24px) saturate(200%);
-          border: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.1)" : "rgba(255, 255, 255, 0.5)"};
-          border-top: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.15)" : "rgba(255, 255, 255, 0.9)"};
+          border: 1px solid ${isDarkMode ? "rgba(110, 175, 255, 0.28)" : "rgba(255, 255, 255, 0.5)"};
+          border-top: 1px solid ${isDarkMode ? "rgba(190, 225, 255, 0.52)" : "rgba(255, 255, 255, 0.9)"};
           border-radius: 16px;
-          box-shadow: ${isDarkMode ? "0 10px 40px rgba(0, 0, 0, 0.3)" : "0 10px 40px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.6)"};
+          box-shadow: ${isDarkMode ? "0 12px 40px rgba(1, 8, 35, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.22)" : "0 10px 40px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.6)"};
         }
         
         .glass-row {
           -webkit-touch-callout: none;
           -webkit-user-select: none;
           user-select: none;
-          background: ${isDarkMode ? "rgba(255, 255, 255, 0.07)" : "rgba(0, 0, 0, 0.12)"};
-          border: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.1)" : "rgba(255, 255, 255, 0.5)"};
-          border-top: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.15)" : "rgba(255, 255, 255, 0.9)"};
+          background: ${isDarkMode ? "linear-gradient(180deg, rgba(25, 81, 252, 0.28) 0%, rgba(11, 44, 177, 0.44) 40%, rgba(3, 25, 91, 0.9) 100%)" : "rgba(0, 0, 0, 0.12)"};
+          border: 1px solid ${isDarkMode ? "rgba(100, 165, 255, 0.26)" : "rgba(255, 255, 255, 0.5)"};
+          border-top: 1px solid ${isDarkMode ? "rgba(180, 220, 255, 0.48)" : "rgba(255, 255, 255, 0.9)"};
           border-radius: 12px;
-          box-shadow: ${isDarkMode ? "0 4px 12px rgba(0, 0, 0, 0.2)" : "0 8px 24px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.4)"};
+          box-shadow: ${isDarkMode ? "0 4px 14px rgba(1, 8, 35, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.18)" : "0 8px 24px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.4)"};
           transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
           contain: paint;
           isolation: isolate;
         }
         @media (hover: hover) and (pointer: fine) {
           .glass-row:hover {
-            background: ${isDarkMode ? "rgba(255, 255, 255, 0.1)" : "rgba(0, 0, 0, 0.16)"};
-            border: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.15)" : "rgba(255, 255, 255, 0.6)"};
-            border-top: 1px solid ${isDarkMode ? "rgba(255, 255, 255, 0.15)" : "rgba(255, 255, 255, 1)"};
-            box-shadow: ${isDarkMode ? "0 6px 16px rgba(0, 0, 0, 0.3)" : "0 10px 28px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.6)"};
+            background: ${isDarkMode ? "linear-gradient(180deg, rgba(25, 81, 252, 0.46) 0%, rgba(11, 44, 177, 0.62) 40%, rgba(3, 25, 91, 0.95) 100%)" : "rgba(0, 0, 0, 0.16)"};
+            border: 1px solid ${isDarkMode ? "rgba(130, 195, 255, 0.45)" : "rgba(255, 255, 255, 0.6)"};
+            border-top: 1px solid ${isDarkMode ? "rgba(215, 238, 255, 0.72)" : "rgba(255, 255, 255, 1)"};
+            box-shadow: ${isDarkMode ? "0 6px 18px rgba(1, 10, 42, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.28)" : "0 10px 28px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.6)"};
           }
         }
         .glass-btn-primary {
@@ -8590,27 +8590,27 @@ export default function App() {
         
         .song-stack-row {
           touch-action: pan-y;
-          background: ${isDarkMode ? "#1B3B78" : "rgba(0, 0, 0, 0.12)"} !important;
-          border: 1px solid ${isDarkMode ? "rgba(80, 135, 220, 0.3)" : "rgba(255, 255, 255, 0.5)"} !important;
-          border-top: 1px solid ${isDarkMode ? "rgba(130, 185, 255, 0.45)" : "rgba(255, 255, 255, 0.9)"} !important;
-          box-shadow: ${isDarkMode ? "0 4px 14px rgba(10, 22, 50, 0.35)" : "0 8px 24px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.4)"} !important;
+          background: ${isDarkMode ? "linear-gradient(180deg, rgba(25, 81, 252, 0.42) 0%, rgba(11, 44, 177, 0.56) 24%, rgba(3, 25, 91, 0.92) 100%)" : "rgba(0, 0, 0, 0.12)"} !important;
+          border: 1px solid ${isDarkMode ? "rgba(100, 165, 255, 0.34)" : "rgba(255, 255, 255, 0.5)"} !important;
+          border-top: 1px solid ${isDarkMode ? "rgba(195, 228, 255, 0.68)" : "rgba(255, 255, 255, 0.9)"} !important;
+          box-shadow: ${isDarkMode ? "inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(2, 10, 40, 0.5), 0 6px 18px rgba(1, 10, 42, 0.42)" : "0 8px 24px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.4)"} !important;
           backdrop-filter: none !important;
           -webkit-backdrop-filter: none !important;
           transform: translateZ(0);
         }
         @media (hover: hover) and (pointer: fine) {
           .song-stack-row:hover {
-            background: ${isDarkMode ? "#22468E" : "rgba(0, 0, 0, 0.16)"} !important;
-            border: 1px solid ${isDarkMode ? "rgba(100, 160, 255, 0.45)" : "rgba(255, 255, 255, 0.6)"} !important;
-            border-top: 1px solid ${isDarkMode ? "rgba(150, 205, 255, 0.65)" : "rgba(255, 255, 255, 1)"} !important;
-            box-shadow: ${isDarkMode ? "0 6px 18px rgba(15, 30, 70, 0.45)" : "0 10px 28px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.6)"} !important;
+            background: ${isDarkMode ? "linear-gradient(180deg, rgba(25, 81, 252, 0.62) 0%, rgba(11, 44, 177, 0.72) 28%, rgba(3, 25, 91, 0.96) 100%)" : "rgba(0, 0, 0, 0.16)"} !important;
+            border: 1px solid ${isDarkMode ? "rgba(130, 195, 255, 0.52)" : "rgba(255, 255, 255, 0.6)"} !important;
+            border-top: 1px solid ${isDarkMode ? "rgba(225, 244, 255, 0.85)" : "rgba(255, 255, 255, 1)"} !important;
+            box-shadow: ${isDarkMode ? "inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 8px 24px rgba(11, 44, 177, 0.48)" : "0 10px 28px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.6)"} !important;
           }
         }
         .song-stack-row.active {
-          background: ${isDarkMode ? "#2C55A8" : "rgba(0, 0, 0, 0.22)"} !important;
-          border: 1px solid ${isDarkMode ? "rgba(120, 180, 255, 0.5)" : "rgba(255, 255, 255, 0.8)"} !important;
-          border-top: 1px solid ${isDarkMode ? "rgba(170, 220, 255, 0.75)" : "rgba(255, 255, 255, 1)"} !important;
-          box-shadow: ${isDarkMode ? "0 8px 24px rgba(20, 50, 120, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.2)" : "0 8px 24px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.8)"} !important;
+          background: ${isDarkMode ? "linear-gradient(180deg, rgba(56, 130, 255, 0.55) 0%, rgba(25, 81, 252, 0.68) 22%, rgba(11, 44, 177, 0.86) 58%, rgba(3, 25, 91, 0.98) 100%)" : "rgba(0, 0, 0, 0.22)"} !important;
+          border: 1px solid ${isDarkMode ? "rgba(145, 205, 255, 0.6)" : "rgba(255, 255, 255, 0.8)"} !important;
+          border-top: 1px solid ${isDarkMode ? "rgba(235, 246, 255, 0.92)" : "rgba(255, 255, 255, 1)"} !important;
+          box-shadow: ${isDarkMode ? "inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 8px 26px rgba(25, 81, 252, 0.42)" : "0 8px 24px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.8)"} !important;
         }
       `}</style>
 
@@ -10570,7 +10570,7 @@ export default function App() {
       )}
 
       {/* TOP HEADER */}
-      <div style={{ height: "calc(64px + max(env(safe-area-inset-top, 0px), var(--native-safe-top, 0px)))", paddingTop: "max(env(safe-area-inset-top, 0px), var(--native-safe-top, 0px))", flexShrink: 0, background: COLORS.bgBase, display: "flex", justifyContent: "space-between", alignItems: "center", paddingLeft: isDesktop ? (isWideDesktop ? "24px" : "14px") : "12px", paddingRight: isDesktop ? (isWideDesktop ? "24px" : "14px") : "12px", zIndex: 10 }}>
+      <div style={{ height: "calc(64px + max(env(safe-area-inset-top, 0px), var(--native-safe-top, 0px)))", paddingTop: "max(env(safe-area-inset-top, 0px), var(--native-safe-top, 0px))", flexShrink: 0, background: isDarkMode ? "linear-gradient(180deg, rgba(11, 44, 177, 0.42) 0%, #03195B 72%, #02103A 100%)" : COLORS.bgBase, borderBottom: isDarkMode ? "1px solid rgba(110, 175, 255, 0.16)" : "none", boxShadow: isDarkMode ? "inset 0 1px 0 rgba(255, 255, 255, 0.14)" : "none", display: "flex", justifyContent: "space-between", alignItems: "center", paddingLeft: isDesktop ? (isWideDesktop ? "24px" : "14px") : "12px", paddingRight: isDesktop ? (isWideDesktop ? "24px" : "14px") : "12px", zIndex: 10 }}>
         <button
           onClick={() => fetchAllData(true)}
           disabled={isRefreshing}
@@ -10710,9 +10710,9 @@ export default function App() {
               style={{
                 width: "min(82vw, 310px)",
                 height: "100%",
-                background: isDarkMode ? "rgba(18, 26, 47, 0.97)" : "rgba(250, 250, 247, 0.98)",
-                borderLeft: `1px solid ${COLORS.border}`,
-                boxShadow: isDarkMode ? "-14px 0 42px rgba(0, 0, 0, 0.55)" : "-14px 0 42px rgba(26, 43, 76, 0.16)",
+                background: isDarkMode ? "linear-gradient(180deg, rgba(11, 44, 177, 0.94) 0%, rgba(3, 25, 91, 0.98) 52%, #020E36 100%)" : "rgba(250, 250, 247, 0.98)",
+                borderLeft: isDarkMode ? "1px solid rgba(130, 190, 255, 0.32)" : `1px solid ${COLORS.border}`,
+                boxShadow: isDarkMode ? "-14px 0 42px rgba(1, 8, 32, 0.72), inset 1px 0 0 rgba(255, 255, 255, 0.18)" : "-14px 0 42px rgba(26, 43, 76, 0.16)",
                 display: "flex",
                 flexDirection: "column",
                 overflowY: "auto",
@@ -11096,7 +11096,7 @@ export default function App() {
 
         {/* LEFT SIDEBAR */}
         {isDesktop && (
-          <div style={{ width: isWideDesktop ? "260px" : "200px", flexShrink: 0, background: COLORS.bgPanel, borderRadius: "12px", padding: isWideDesktop ? "24px" : "16px 12px", display: "flex", flexDirection: "column", gap: isWideDesktop ? "24px" : "16px", border: `1px solid ${COLORS.border}` }}>
+          <div style={{ width: isWideDesktop ? "260px" : "200px", flexShrink: 0, background: isDarkMode ? "linear-gradient(165deg, rgba(25, 81, 252, 0.28) 0%, rgba(11, 44, 177, 0.38) 34%, rgba(3, 25, 91, 0.96) 76%, #02103A 100%)" : COLORS.bgPanel, borderRadius: "12px", padding: isWideDesktop ? "24px" : "16px 12px", display: "flex", flexDirection: "column", gap: isWideDesktop ? "24px" : "16px", border: `1px solid ${COLORS.border}`, borderTop: isDarkMode ? "1px solid rgba(185, 222, 255, 0.45)" : `1px solid ${COLORS.border}`, boxShadow: isDarkMode ? "inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 14px 36px rgba(1, 8, 35, 0.52)" : "none" }}>
             <div style={{ display: "flex", flexDirection: "column", gap: isWideDesktop ? "16px" : "10px" }}>
               <div onClick={() => handleSwitchPlaylist(null)} className="sidebar-item" style={{ display: "flex", alignItems: "center", gap: isWideDesktop ? "16px" : "10px", color: viewedPlaylistId === null && !showStatsModal ? COLORS.primary : COLORS.textMuted, fontWeight: "bold", fontSize: isWideDesktop ? "15px" : "13.5px", cursor: "pointer" }}>
                 <Home size={isWideDesktop ? 24 : 18} color={viewedPlaylistId === null && !showStatsModal ? COLORS.primary : COLORS.textMuted} /> Global Library
@@ -11152,7 +11152,7 @@ export default function App() {
         )}
 
         {/* CENTER CONTENT */}
-        <div style={{ flex: 1, minWidth: 0, background: COLORS.bgPanel, borderRadius: isDesktop ? "12px" : "0", padding: isDesktop ? (isWideDesktop ? "32px" : "18px 14px") : "16px", overflowY: "auto", display: "flex", flexDirection: "column", paddingBottom: isDesktop ? "32px" : (Capacitor.isNativePlatform() ? (currentTrack ? "calc(98px + max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px)))" : "calc(24px + max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px)))") : (currentTrack ? "100px" : "32px")), border: isDesktop ? `1px solid ${COLORS.border}` : "none" }} className="custom-scrollbar main-scroll-container">
+        <div style={{ flex: 1, minWidth: 0, background: isDarkMode ? "radial-gradient(ellipse 130% 48% at 50% 0%, rgba(25, 81, 252, 0.36) 0%, rgba(11, 44, 177, 0.44) 32%, rgba(3, 25, 91, 0.96) 72%, #02103A 100%)" : COLORS.bgPanel, borderRadius: isDesktop ? "12px" : "0", padding: isDesktop ? (isWideDesktop ? "32px" : "18px 14px") : "16px", overflowY: "auto", display: "flex", flexDirection: "column", paddingBottom: isDesktop ? "32px" : (Capacitor.isNativePlatform() ? (currentTrack ? "calc(98px + max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px)))" : "calc(24px + max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px)))") : (currentTrack ? "100px" : "32px")), border: isDesktop ? `1px solid ${COLORS.border}` : "none", borderTop: isDarkMode ? (isDesktop ? "1px solid rgba(190, 225, 255, 0.48)" : "1px solid rgba(145, 200, 255, 0.25)") : (isDesktop ? `1px solid ${COLORS.border}` : "none"), boxShadow: isDarkMode ? "inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 16px 40px rgba(1, 8, 35, 0.52)" : "none" }} className="custom-scrollbar main-scroll-container">
 
           {/* MOBILE HOME HEADING & WRAPPED PILL (Playlists, Recent, Top, Stats live in mobile side drawer) */}
           {!isDesktop && viewedPlaylistId === null && !showStatsModal && !selectedArtist && !selectedAlbum && (
@@ -11252,10 +11252,10 @@ export default function App() {
                       display: "grid",
                       gridTemplateColumns: isDesktop
                         ? (showDesktopDate && showDesktopAlbum
-                            ? "40px minmax(180px, 2fr) minmax(120px, 1.2fr) minmax(100px, 1fr) 90px"
+                            ? "40px minmax(180px, 2fr) minmax(120px, 1.2fr) minmax(100px, 1fr) 56px"
                             : (showDesktopAlbum
-                                ? "40px minmax(180px, 2.5fr) minmax(120px, 1.5fr) 90px"
-                                : "36px minmax(0, 1fr) 90px"))
+                                ? "40px minmax(180px, 2.5fr) minmax(120px, 1.5fr) 56px"
+                                : "36px minmax(0, 1fr) 56px"))
                         : "30px minmax(0, 1fr) auto",
                       padding: isWideDesktop ? "0 16px 12px 16px" : "0 8px 10px 8px",
                       borderBottom: `1px solid ${COLORS.border}`,
@@ -11291,10 +11291,10 @@ export default function App() {
                               display: "grid",
                               gridTemplateColumns: isDesktop
                                 ? (showDesktopDate && showDesktopAlbum
-                                    ? "40px minmax(180px, 2fr) minmax(120px, 1.2fr) minmax(100px, 1fr) 90px"
+                                    ? "40px minmax(180px, 2fr) minmax(120px, 1.2fr) minmax(100px, 1fr) 56px"
                                     : (showDesktopAlbum
-                                        ? "40px minmax(180px, 2.5fr) minmax(120px, 1.5fr) 90px"
-                                        : "36px minmax(0, 1fr) 90px"))
+                                        ? "40px minmax(180px, 2.5fr) minmax(120px, 1.5fr) 56px"
+                                        : "36px minmax(0, 1fr) 56px"))
                                 : "30px minmax(0, 1fr) auto",
                               alignItems: "center",
                               padding: isWideDesktop ? "10px 16px" : "8px 10px",
@@ -11327,9 +11327,7 @@ export default function App() {
                                   <span style={{ color: COLORS.textMuted, fontSize: "14px", paddingRight: "16px" }}>{formatDate(track.added_at || track.created_at)}</span>
                                 )
                               )}
-                              <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: isDesktop ? "6px" : "2px", flexShrink: 0 }}>
-                                <button type="button" title="Add to Queue" onPointerDown={e => e.stopPropagation()} onClick={e => addToQueue(track, e)} style={{ background: "transparent", border: "none", color: COLORS.primary, cursor: "pointer", padding: isDesktop ? "4px" : "8px 6px", minWidth: isDesktop ? "auto" : "32px", minHeight: isDesktop ? "auto" : "32px", display: "inline-flex", alignItems: "center", justifyContent: "center", touchAction: "manipulation" }} className="hover-effect"><ListPlus size={isDesktop ? 18 : 16} style={{ pointerEvents: "none" }} /></button>
-                                <button type="button" title={likedPlaylist?.playlist_songs?.some(ps => ps.song_id === track.id) ? "Unlike" : "Like"} onPointerDown={e => e.stopPropagation()} onClick={(e) => handleToggleLike(track, e)} style={{ background: "transparent", border: "none", color: COLORS.primary, cursor: "pointer", padding: isDesktop ? "4px" : "8px 6px", minWidth: isDesktop ? "auto" : "32px", minHeight: isDesktop ? "auto" : "32px", display: "inline-flex", alignItems: "center", justifyContent: "center", touchAction: "manipulation" }} className="hover-effect"><Heart size={isDesktop ? 18 : 16} fill={likedPlaylist?.playlist_songs?.some(ps => ps.song_id === track.id) ? COLORS.primary : "none"} style={{ pointerEvents: "none" }} /></button>
+                              <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: isDesktop ? "6px" : "4px", flexShrink: 0 }}>
                                 {!activePlaylistObj?.isSmart && (
                                   <button type="button" title="Remove from playlist" onPointerDown={e => e.stopPropagation()} onClick={e => handleRemoveSongFromPlaylist(viewedPlaylistId, track.id, e)} style={{ background: "transparent", border: "none", color: COLORS.textMuted, cursor: "pointer", padding: isDesktop ? "4px" : "8px 6px", minWidth: isDesktop ? "auto" : "32px", minHeight: isDesktop ? "auto" : "32px", display: "inline-flex", alignItems: "center", justifyContent: "center", touchAction: "manipulation" }} className="hover-effect"><Trash2 size={isDesktop ? 18 : 16} style={{ pointerEvents: "none" }} /></button>
                                 )}
@@ -11619,10 +11617,10 @@ export default function App() {
                           display: "grid",
                           gridTemplateColumns: isDesktop
                             ? (showDesktopDate && showDesktopAlbum
-                                ? "40px minmax(180px, 2fr) minmax(120px, 1.2fr) minmax(100px, 1fr) 90px"
+                                ? "40px minmax(180px, 2fr) minmax(120px, 1.2fr) minmax(100px, 1fr) 44px"
                                 : (showDesktopAlbum
-                                    ? "40px minmax(180px, 2.5fr) minmax(120px, 1.5fr) 90px"
-                                    : "36px minmax(0, 1fr) 90px"))
+                                    ? "40px minmax(180px, 2.5fr) minmax(120px, 1.5fr) 44px"
+                                    : "36px minmax(0, 1fr) 44px"))
                             : "30px minmax(0, 1fr) auto",
                           alignItems: "center"
                         }}>
@@ -11640,18 +11638,7 @@ export default function App() {
                           </div>
                           {isDesktop && showDesktopAlbum && <span style={{ color: COLORS.textMuted, fontSize: "14px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", paddingRight: "16px" }}>{track.album || '-'}</span>}
                           {isDesktop && showDesktopDate && <span style={{ color: COLORS.textMuted, fontSize: "14px", paddingRight: "16px" }}>{formatDate(track.added_at || track.created_at)}</span>}
-                          <div style={{ display: "flex", alignItems: "center", gap: isDesktop ? "6px" : "2px", flexShrink: 0, justifyContent: "flex-end" }}>
-                            <button type="button" title="Add to Queue" onPointerDown={e => e.stopPropagation()} onClick={(e) => addToQueue(track, e)} style={{ background: "transparent", border: "none", color: COLORS.primary, cursor: "pointer", padding: isDesktop ? "4px" : "8px 6px", minWidth: isDesktop ? "auto" : "32px", minHeight: isDesktop ? "auto" : "32px", display: "inline-flex", alignItems: "center", justifyContent: "center", touchAction: "manipulation" }} className="hover-effect">
-                              <ListPlus size={isDesktop ? 18 : 16} style={{ pointerEvents: "none" }} />
-                            </button>
-                            <button type="button" title={likedPlaylist?.playlist_songs?.some(ps => ps.song_id === track.id) ? "Unlike" : "Like"} onPointerDown={e => e.stopPropagation()} onClick={(e) => handleToggleLike(track, e)} style={{ background: "transparent", border: "none", color: COLORS.primary, cursor: "pointer", padding: isDesktop ? "4px" : "8px 6px", minWidth: isDesktop ? "auto" : "32px", minHeight: isDesktop ? "auto" : "32px", display: "inline-flex", alignItems: "center", justifyContent: "center", touchAction: "manipulation" }} className="hover-effect">
-                              <Heart size={isDesktop ? 18 : 16} fill={likedPlaylist?.playlist_songs?.some(ps => ps.song_id === track.id) ? COLORS.primary : "none"} style={{ pointerEvents: "none" }} />
-                            </button>
-                            {userPlaylists.length > 0 && (
-                              <button type="button" title="Add to Playlist" onPointerDown={e => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); openedFromTrackOptionsRef.current = false; setSongForPlaylistModal(track); }} style={{ background: "transparent", border: "none", color: COLORS.primary, cursor: "pointer", padding: isDesktop ? "4px" : "8px 6px", minWidth: isDesktop ? "auto" : "32px", minHeight: isDesktop ? "auto" : "32px", display: "inline-flex", alignItems: "center", justifyContent: "center", touchAction: "manipulation" }} className="hover-effect">
-                                <FolderPlus size={isDesktop ? 18 : 16} style={{ pointerEvents: "none" }} />
-                              </button>
-                            )}
+                          <div style={{ display: "flex", alignItems: "center", gap: isDesktop ? "6px" : "2px", flexShrink: 0, justifyContent: "flex-end", minWidth: isSelected && isPlaying ? "22px" : "0px" }}>
                             {isSelected && isPlaying && (
                               <div style={{ display: "flex", alignItems: "flex-end", gap: "2px", height: "14px", width: "16px", paddingBottom: "1px", marginLeft: "4px" }}>
                                 <div className="eq-bar" style={{ animationDelay: "0s" }}></div>
