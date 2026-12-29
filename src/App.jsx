@@ -1521,6 +1521,7 @@ export default function App() {
   const [showTrackArtistsModal, setShowTrackArtistsModal] = useState(false);
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
   const [showJamModal, setShowJamModal] = useState(false);
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [jamRoomId, setJamRoomId] = useState(() => {
     try { return sessionStorage.getItem('euphony_active_jam_id') || null; } catch (e) { return null; }
   });
@@ -1872,7 +1873,6 @@ export default function App() {
   const { render: renderQueueToast, isClosing: queueToastClosing, data: safeQueueToast } = useAnimatedPresence(!!queueToast, queueToast, 300);
   const { render: renderExitToast, isClosing: exitToastClosing } = useAnimatedPresence(showExitToast, null, 300);
   const { render: renderShortcuts, isClosing: shortcutsClosing } = useAnimatedPresence(showShortcutsModal, null, 250);
-  const [showMobileMenu, setShowMobileMenu] = useState(false);
   useEffect(() => {
     if (isDesktop && showMobileMenu) setShowMobileMenu(false);
   }, [isDesktop, showMobileMenu]);
