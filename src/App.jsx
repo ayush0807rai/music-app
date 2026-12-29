@@ -7906,16 +7906,20 @@ export default function App() {
   };
 
   const renderMixerBlock = (isMobile, customHeight, customBg) => {
+    const mixerBoxClass = customBg !== undefined ? "" : "glass-row";
+    const mixerSurfaceStyle = customBg !== undefined
+      ? { background: customBg, backdropFilter: "none", WebkitBackdropFilter: "none", borderRadius: "0" }
+      : { ...songTheme.rowStyle, backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)" };
     if (jamRoomId) {
       return (
-        <div style={{ width: "100%", height: "100%", padding: "24px 20px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", background: customBg !== undefined ? customBg : (isDarkMode ? "rgba(10, 15, 26, 0.75)" : "rgba(250, 250, 247, 0.85)"), backdropFilter: customBg !== undefined ? "none" : "blur(20px)", borderRadius: customBg !== undefined ? "0" : "12px", color: isDarkMode ? "#FFFFFF" : COLORS.primary }}>
+        <div className={mixerBoxClass} style={{ width: "100%", height: "100%", padding: "24px 20px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", ...mixerSurfaceStyle, color: isDarkMode ? "#FFFFFF" : songTheme.textColor }}>
           <div style={{ width: "56px", height: "56px", borderRadius: "50%", background: "rgba(239, 68, 68, 0.15)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: "16px" }}>
             <SlidersHorizontal size={28} color="#ef4444" />
           </div>
           <h4 style={{ fontSize: "16px", fontWeight: "700", marginBottom: "8px" }}>
             Stem Mixer Unavailable in Jam
           </h4>
-          <p style={{ fontSize: "13px", color: isDarkMode ? "rgba(255,255,255,0.7)" : COLORS.textMuted, maxWidth: "290px", lineHeight: "1.5", marginBottom: "18px" }}>
+          <p style={{ fontSize: "13px", color: isDarkMode ? "rgba(255,255,255,0.7)" : songTheme.textMuted, maxWidth: "290px", lineHeight: "1.5", marginBottom: "18px" }}>
             Stem mixing is disabled during Live Jam sessions to preserve synchronized audio playback across all devices.
           </p>
           <button onClick={() => setShowMixer(false)} style={{ background: COLORS.spotifyGreen, color: "#FFF", border: "none", padding: "9px 22px", borderRadius: "20px", fontSize: "13px", fontWeight: "700", cursor: "pointer" }}>
@@ -7926,14 +7930,14 @@ export default function App() {
     }
     if (crossfadeEnabled) {
       return (
-        <div style={{ width: "100%", height: "100%", padding: "24px 20px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", background: customBg !== undefined ? customBg : (isDarkMode ? "rgba(10, 15, 26, 0.75)" : "rgba(250, 250, 247, 0.85)"), backdropFilter: customBg !== undefined ? "none" : "blur(20px)", borderRadius: customBg !== undefined ? "0" : "12px", color: isDarkMode ? "#FFFFFF" : COLORS.primary }}>
+        <div className={mixerBoxClass} style={{ width: "100%", height: "100%", padding: "24px 20px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", ...mixerSurfaceStyle, color: isDarkMode ? "#FFFFFF" : songTheme.textColor }}>
           <div style={{ width: "56px", height: "56px", borderRadius: "50%", background: "rgba(239, 68, 68, 0.15)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: "16px" }}>
             <SlidersHorizontal size={28} color="#ef4444" />
           </div>
           <h4 style={{ fontSize: "16px", fontWeight: "700", marginBottom: "8px" }}>
             Stem Mixer Blocked with Crossfade
           </h4>
-          <p style={{ fontSize: "13px", color: isDarkMode ? "rgba(255,255,255,0.7)" : COLORS.textMuted, maxWidth: "290px", lineHeight: "1.5", marginBottom: "18px" }}>
+          <p style={{ fontSize: "13px", color: isDarkMode ? "rgba(255,255,255,0.7)" : songTheme.textMuted, maxWidth: "290px", lineHeight: "1.5", marginBottom: "18px" }}>
             Stem Mixer is blocked while Crossfade is enabled. Turn off Crossfade in settings to use the Stem Mixer.
           </p>
           <button onClick={() => setShowMixer(false)} style={{ background: COLORS.spotifyGreen, color: "#FFF", border: "none", padding: "9px 22px", borderRadius: "20px", fontSize: "13px", fontWeight: "700", cursor: "pointer" }}>
@@ -7944,7 +7948,7 @@ export default function App() {
     }
     const sliderHeight = customHeight || (isMobile ? 140 : 160);
     return (
-    <div className="custom-scrollbar" style={{ width: "100%", height: "100%", padding: isMobile ? "16px" : "20px 18px", background: customBg !== undefined ? customBg : (isDarkMode ? "rgba(10, 15, 26, 0.75)" : "rgba(250, 250, 247, 0.85)"), backdropFilter: customBg !== undefined ? "none" : "blur(20px)", borderRadius: customBg !== undefined ? "0" : "12px", textAlign: "center", color: isDarkMode ? "#FFFFFF" : COLORS.primary, display: "flex", flexDirection: "column" }}>
+    <div className={`${mixerBoxClass} custom-scrollbar`.trim()} style={{ width: "100%", height: "100%", padding: isMobile ? "16px" : "20px 18px", ...mixerSurfaceStyle, textAlign: "center", color: isDarkMode ? "#FFFFFF" : songTheme.textColor, display: "flex", flexDirection: "column" }}>
       {!currentTrack?.stem_vocals || stemsBroken ? (
         <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center" }}>
           {isGeneratingStems ? (
@@ -11873,13 +11877,13 @@ export default function App() {
                   aspectRatio: (!showMixer && !showQueue && !showLyrics) ? "1 / 1" : "auto",
                   height: (showMixer || showQueue || showLyrics) ? "100%" : (isWideDesktop ? "100%" : "auto"),
                   maxHeight: (!showMixer && !showQueue && !showLyrics) ? (isWideDesktop ? "340px" : "220px") : "none",
-                  borderRadius: "12px",
+                  borderRadius: (showMixer || showQueue) ? "18px" : "12px",
                   overflow: "hidden",
-                  backgroundColor: isDarkMode ? "rgba(26,43,76,0.05)" : "rgba(26,43,76,0.04)",
+                  backgroundColor: showMixer ? "transparent" : (isDarkMode ? "rgba(26,43,76,0.05)" : "rgba(26,43,76,0.04)"),
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  boxShadow: isDarkMode ? "0 12px 30px rgba(26,43,76,0.12)" : "0 12px 30px rgba(26,43,76,0.08)",
+                  boxShadow: (showMixer || showQueue || showLyrics) ? "none" : (isDarkMode ? "0 12px 30px rgba(26,43,76,0.12)" : "0 12px 30px rgba(26,43,76,0.08)"),
                   position: "relative"
                 }}>
                   <div key={showMixer ? 'mixer' : showQueue ? 'queue' : showLyrics ? 'lyrics' : 'art'} className="fade-enter" style={{ width: "100%", height: "100%" }}>
@@ -12092,7 +12096,7 @@ export default function App() {
             </div>
 
             <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", justifyContent: "center", marginBottom: "32px", width: "100%" }}>
-              <div style={{ width: "100%", height: "100%", maxHeight: "400px", borderRadius: "16px", overflow: "hidden", backgroundColor: isDarkMode ? "rgba(26,43,76,0.05)" : "rgba(26,43,76,0.04)", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: (showLyrics || showQueue || showMixer) ? "none" : (isDarkMode ? "0 20px 40px rgba(0,0,0,0.5)" : "0 20px 40px rgba(26,43,76,0.18)"), transition: "box-shadow 0.3s ease" }}>
+              <div style={{ width: "100%", height: "100%", maxHeight: "400px", borderRadius: (showMixer || showQueue) ? "18px" : "16px", overflow: "hidden", backgroundColor: showMixer ? "transparent" : (isDarkMode ? "rgba(26,43,76,0.05)" : "rgba(26,43,76,0.04)"), display: "flex", alignItems: "center", justifyContent: "center", boxShadow: (showLyrics || showQueue || showMixer) ? "none" : (isDarkMode ? "0 20px 40px rgba(0,0,0,0.5)" : "0 20px 40px rgba(26,43,76,0.18)"), transition: "box-shadow 0.3s ease" }}>
                 <div key={showMixer ? 'mixer' : showQueue ? 'queue' : showLyrics ? 'lyrics' : 'art'} className="fade-enter" style={{ width: "100%", height: "100%" }}>
                   {showMixer ? renderMixerBlock(true) : showQueue ? renderQueueBlock(true) : showLyrics ? renderLyricsBlock(true) : renderCrossfadingCover(currentTrack?.poster_url, 100, "16px")}
                 </div>
