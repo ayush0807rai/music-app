@@ -7,6 +7,17 @@ import { Capacitor } from '@capacitor/core'
 
 // Only register PWA service worker and manage browser caches when running on regular web, NOT native mobile
 if (!Capacitor.isNativePlatform()) {
+  const hadController = typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !!navigator.serviceWorker.controller;
+  let swReloading = false;
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !swReloading) {
+        swReloading = true;
+        window.location.reload();
+      }
+    });
+  }
+
   const updateSW = registerSW({
     immediate: true,
     onNeedRefresh() {

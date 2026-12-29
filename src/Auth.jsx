@@ -137,20 +137,20 @@ export default function Auth() {
   const APPLE_RED = "#FA243C";
 
   return (
-    <div style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "100vh", width: "100%", background: "#000000", color: "#fff", fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" }}>
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", height: "100dvh", minHeight: "100vh", width: "100%", overflowY: "auto", overflowX: "hidden", WebkitOverflowScrolling: "touch", padding: "24px 16px 40px 16px", background: "#000000", color: "#fff", fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif", boxSizing: "border-box" }}>
       <style>{`
-        body, html, #root { margin: 0 !important; padding: 0 !important; width: 100% !important; height: 100% !important; max-width: none !important; background: #000000 !important; overflow: hidden !important; }
+        body, html, #root { margin: 0 !important; padding: 0 !important; width: 100% !important; min-height: 100% !important; height: auto !important; max-width: none !important; border: none !important; background: #000000 !important; overflow-x: hidden !important; overflow-y: auto !important; -webkit-overflow-scrolling: touch; }
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; -webkit-user-select: none; user-select: none; }
         input { -webkit-user-select: auto; user-select: auto; }
       `}</style>
-      <div style={{ padding: "40px", width: "100%", maxWidth: "400px", display: "flex", flexDirection: "column", alignItems: "center" }}>
+      <div style={{ margin: "auto 0", padding: "20px", width: "100%", maxWidth: "400px", display: "flex", flexDirection: "column", alignItems: "center", flexShrink: 0 }}>
         
-        <img src="/logo.png" alt="Euphony Logo" style={{ width: "72px", height: "72px", marginBottom: "24px", borderRadius: "16px", border: "2px solid rgba(255, 255, 255, 0.4)" }} />
+        <img src="/logo.png" alt="Euphony Logo" style={{ width: "68px", height: "68px", marginBottom: "20px", borderRadius: "16px", border: "2px solid rgba(255, 255, 255, 0.4)" }} />
         
         <h1 style={{ textAlign: "center", margin: "0 0 8px 0", color: "#FFFFFF", fontSize: "24px", fontWeight: "600" }}>
           {isForgotPassword ? "Reset Password" : isLogin ? "Enter Your Password" : "Create Account"}
         </h1>
-        <h2 style={{ textAlign: "center", margin: "0 0 32px 0", fontSize: "15px", color: "#a1a1a6", fontWeight: "normal", lineHeight: "1.4" }}>
+        <h2 style={{ textAlign: "center", margin: "0 0 24px 0", fontSize: "15px", color: "#a1a1a6", fontWeight: "normal", lineHeight: "1.4" }}>
           {isForgotPassword 
             ? "Enter your email to receive a password reset link." 
             : isLogin 
@@ -232,7 +232,7 @@ export default function Auth() {
             </p>
           </div>
 
-          <button type="submit" disabled={loading} style={{ marginTop: "32px", padding: "16px", borderRadius: "12px", background: APPLE_RED, color: "#FFFFFF", fontWeight: "bold", fontSize: "16px", border: "none", cursor: loading ? "not-allowed" : "pointer", display: "flex", justifyContent: "center", alignItems: "center", gap: "8px", opacity: loading || (!email || (!isForgotPassword && !password)) ? 0.5 : 1, transition: "opacity 0.2s" }}>
+          <button type="submit" disabled={loading} style={{ marginTop: "20px", padding: "15px", borderRadius: "12px", background: APPLE_RED, color: "#FFFFFF", fontWeight: "bold", fontSize: "16px", border: "none", cursor: loading ? "not-allowed" : "pointer", display: "flex", justifyContent: "center", alignItems: "center", gap: "8px", opacity: loading || (!email || (!isForgotPassword && !password)) ? 0.5 : 1, transition: "opacity 0.2s" }}>
             {loading && <Loader2 size={18} className="animate-spin" />}
             {isForgotPassword ? "Send Reset Link" : isLogin ? "Sign In" : "Sign Up"}
           </button>
@@ -240,7 +240,7 @@ export default function Auth() {
 
         {!isForgotPassword && (
           <>
-            <div style={{ display: "flex", alignItems: "center", margin: "32px 0 24px 0", width: "100%" }}>
+            <div style={{ display: "flex", alignItems: "center", margin: "24px 0 20px 0", width: "100%" }}>
               <div style={{ flex: 1, height: "1px", background: "#333" }}></div>
               <span style={{ margin: "0 10px", color: "#86868b", fontSize: "14px" }}>or</span>
               <div style={{ flex: 1, height: "1px", background: "#333" }}></div>
