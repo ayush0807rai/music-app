@@ -49,6 +49,11 @@ public class MediaPlaybackService extends MediaSessionService {
     private static final String CUSTOM_ACTION_TOGGLE_LIKE = "com.ayush.euphony.TOGGLE_LIKE";
     private static final String CHANNEL_ID = "euphony_playback_channel";
     private static final int NOTIFICATION_ID = 1001;
+    private static volatile boolean activelyPlaying = false;
+
+    public static boolean isActivelyPlaying() {
+        return activelyPlaying;
+    }
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private PowerManager.WakeLock wakeLock;
@@ -156,6 +161,7 @@ public class MediaPlaybackService extends MediaSessionService {
     }
 
     private void updateWakeLock() {
+        activelyPlaying = isPlaying;
         try {
             if (isPlaying) {
                 if (wakeLock != null && !wakeLock.isHeld()) {
@@ -358,6 +364,8 @@ public class MediaPlaybackService extends MediaSessionService {
 
     @Override
     public void onDestroy() {
+        isPlaying = false;
+        activelyPlaying = false;
         updateWakeLock();
         if (mediaSession != null) {
             mediaSession.release();

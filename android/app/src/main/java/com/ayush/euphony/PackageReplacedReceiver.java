@@ -21,9 +21,11 @@ public class PackageReplacedReceiver extends BroadcastReceiver {
             AppUpdateManager.markJustUpdated(appCtx);
             AppUpdateCheckService.schedulePeriodic(appCtx, true);
             AppUpdateAlarmReceiver.schedule(appCtx);
+            ListeningReminderManager.ensureScheduled(appCtx, true);
         } else if (Intent.ACTION_BOOT_COMPLETED.equals(action)) {
             AppUpdateCheckService.schedulePeriodic(appCtx, false);
             AppUpdateAlarmReceiver.schedule(appCtx);
+            ListeningReminderManager.ensureScheduled(appCtx, false);
         }
     }
 }

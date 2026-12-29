@@ -23,7 +23,12 @@ import java.lang.ref.WeakReference;
 
 public class MainActivity extends BridgeActivity {
     private static WeakReference<MainActivity> instanceRef = new WeakReference<>(null);
+    private static volatile boolean appForeground = false;
     private int lastTopInsetDp = 0;
+
+    public static boolean isAppForeground() {
+        return appForeground;
+    }
     private int lastBottomInsetDp = 0;
     private String pendingOAuthUrl = null;
     private String pendingAppLinkUrl = null;
@@ -185,6 +190,7 @@ public class MainActivity extends BridgeActivity {
         AppUpdateManager.showJustUpdatedNoticeIfNeeded(this);
         AppUpdateCheckService.schedulePeriodic(this, false);
         AppUpdateAlarmReceiver.schedule(this);
+        ListeningReminderManager.ensureScheduled(this, false);
         boolean triggerUpdate = getIntent() != null && getIntent().getBooleanExtra(AppUpdateManager.EXTRA_TRIGGER_UPDATE, false);
         AppUpdateManager.checkAndPromptInApp(this, triggerUpdate);
     }
@@ -210,6 +216,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
+        appForeground = true;
         instanceRef = new WeakReference<>(this);
         AppUpdateManager.onActivityResumed(this);
         try { ViewCompat.requestApplyInsets(getWindow().getDecorView()); } catch (Exception ignored) {}
@@ -232,6 +239,18 @@ public class MainActivity extends BridgeActivity {
                 }
             } catch (Exception ignored) {}
         }
+    }
+
+    @Override
+    public void onPause() {
+        appForeground = false;
+        super.onPause();
+    }
+
+    @Override
+    public void onDestroy() {
+        appForeground = false;
+        super.onDestroy();
     }
 
     public class NativeMediaBridge {
