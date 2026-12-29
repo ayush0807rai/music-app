@@ -234,7 +234,7 @@ const SwipeableBottomSheet = ({ children, onClose, className, style }) => {
   );
 };
 
-const SwipeableTrack = React.memo(({ track, onAddQueue, children, baseColor, actionColor, iconColor, className = "", groupedGlass = false }) => {
+const SwipeableTrack = React.memo(({ track, onAddQueue, children, baseColor, actionColor, iconColor, className = "" }) => {
   const containerRef = useRef(null);
   const trackRef = useRef(null);
   const actionBgRef = useRef(null);
@@ -372,7 +372,7 @@ const SwipeableTrack = React.memo(({ track, onAddQueue, children, baseColor, act
         position: 'relative',
         overflow: 'hidden',
         touchAction: 'pan-y',
-        borderRadius: groupedGlass ? '0px' : '12px',
+        borderRadius: '12px',
         WebkitUserSelect: 'none',
         userSelect: 'none'
       }}
@@ -397,13 +397,13 @@ const SwipeableTrack = React.memo(({ track, onAddQueue, children, baseColor, act
         position: 'absolute', top: 0, left: 0, bottom: 0, width: '100%',
         backgroundColor: actionColor || '#1DB954',
         display: 'flex', alignItems: 'center', paddingLeft: '24px', zIndex: 0,
-        borderRadius: groupedGlass ? '0px' : '12px', opacity: 0, transition: 'opacity 0.2s ease',
+        borderRadius: '12px', opacity: 0, transition: 'opacity 0.2s ease',
         pointerEvents: 'none'
       }}>
         <ListPlus color={iconColor || "#fff"} size={24} style={{ pointerEvents: 'none' }} />
       </div>
 
-      <div ref={trackRef} style={{ position: 'relative', zIndex: 1, backgroundColor: 'transparent', borderRadius: groupedGlass ? '0px' : '12px', willChange: 'transform', touchAction: 'pan-y' }}>
+      <div ref={trackRef} style={{ position: 'relative', zIndex: 1, backgroundColor: 'transparent', borderRadius: '12px', willChange: 'transform', touchAction: 'pan-y' }}>
         {children}
       </div>
     </div>
@@ -8398,49 +8398,6 @@ export default function App() {
           border-top: 1px solid ${isDarkMode ? "rgba(170, 220, 255, 0.75)" : "rgba(255, 255, 255, 1)"} !important;
           box-shadow: ${isDarkMode ? "0 8px 24px rgba(20, 50, 120, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.2)" : "0 8px 24px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.8)"} !important;
         }
-        .web-list-glass-section {
-          position: relative;
-          border-radius: 22px;
-          overflow: hidden;
-          border: 1px solid rgba(255, 255, 255, 0.12);
-          border-top: 1px solid rgba(255, 255, 255, 0.22);
-          box-shadow: 0 18px 44px rgba(4, 9, 24, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-          background: radial-gradient(ellipse 85% 50% at 15% 10%, rgba(56, 114, 224, 0.16), transparent 65%), radial-gradient(ellipse 75% 50% at 85% 90%, rgba(99, 102, 241, 0.12), transparent 65%), linear-gradient(165deg, #101A33 0%, #152344 50%, #0E172E 100%);
-        }
-        .web-list-glass-card {
-          position: relative;
-          z-index: 1;
-          display: flex;
-          flex-direction: column;
-          background: rgba(17, 28, 53, 0.62);
-          backdrop-filter: blur(26px) saturate(165%);
-          -webkit-backdrop-filter: blur(26px) saturate(165%);
-        }
-        .web-list-glass-row {
-          touch-action: pan-y;
-          -webkit-touch-callout: none;
-          -webkit-user-select: none;
-          user-select: none;
-          background: rgba(255, 255, 255, 0.02) !important;
-          border: none !important;
-          border-radius: 0 !important;
-          box-shadow: none !important;
-          transition: background-color 0.2s ease;
-        }
-        @media (hover: hover) and (pointer: fine) {
-          .web-list-glass-row:hover {
-            background: rgba(255, 255, 255, 0.075) !important;
-          }
-        }
-        .web-list-glass-row.active {
-          background: rgba(255, 255, 255, 0.09) !important;
-          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(255, 255, 255, 0.08) !important;
-        }
-        .web-list-glass-separator {
-          height: 1px;
-          background: linear-gradient(90deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.07) 80%, rgba(255, 255, 255, 0.02) 100%);
-          pointer-events: none;
-        }
       `}</style>
 
       {/* ── AUDIO ELEMENTS (APPLE-STYLE DUAL DECK ENGINE) ── */}
@@ -11099,92 +11056,70 @@ export default function App() {
                       <span style={{ textAlign: "right" }}><Clock size={16} /></span>
                     </div>
 
-                    {(() => {
-                      const useWebListGlass = !Capacitor.isNativePlatform() && isDarkMode;
-                      const renderPlaylistRow = (track, index) => {
+                    <div style={{ display: "flex", flexDirection: "column", gap: "4px", marginTop: "12px" }}>
+                      {displayedSongs.map((track, index) => {
                         const isSelected = currentTrack?.id === track.id;
                         return (
-                          <React.Fragment key={track.id}>
-                            <SwipeableTrack track={track} onAddQueue={addToQueue} baseColor={COLORS.bgBase} actionColor={COLORS.primary} iconColor={COLORS.bgBase} groupedGlass={useWebListGlass} className={index >= 10 ? "song-row-deferred" : ""}>
-                              <div className={`${useWebListGlass ? "web-list-glass-row" : "glass-row song-stack-row"} ${isSelected ? 'active' : ''}`} onClick={() => handlePlaySong(index, displayedSongs, activePlaylistObj?.name || "Playlist")} style={{
-                                display: "grid",
-                                gridTemplateColumns: isDesktop
-                                  ? (showDesktopDate && showDesktopAlbum
-                                      ? "40px minmax(180px, 2fr) minmax(120px, 1.2fr) minmax(100px, 1fr) 90px"
-                                      : (showDesktopAlbum
-                                          ? "40px minmax(180px, 2.5fr) minmax(120px, 1.5fr) 90px"
-                                          : "36px minmax(0, 1fr) 90px"))
-                                  : "30px minmax(0, 1fr) auto",
-                                alignItems: "center",
-                                padding: isWideDesktop ? "12px 18px" : "10px 12px",
-                                cursor: "pointer"
-                              }}>
-                                <span style={{ color: isSelected ? COLORS.primary : COLORS.textMuted, fontSize: "14px", fontWeight: isSelected ? "bold" : "normal" }}>{index + 1}</span>
-                                <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0, paddingRight: "8px" }}>
-                                  <div style={{ width: isWideDesktop ? "44px" : "40px", height: isWideDesktop ? "44px" : "40px", borderRadius: useWebListGlass ? "8px" : "6px", backgroundColor: COLORS.imageBg, overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: useWebListGlass ? "0 2px 8px rgba(0, 0, 0, 0.35)" : "none" }}>
-                                    {track.poster_url ? <img src={getOptimizedPosterUrl(track.poster_url, 120)} onError={applyImgFallback(track.poster_url)} loading={index < 20 ? "eager" : "lazy"} decoding="async" fetchPriority={index < 12 ? "auto" : "low"} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <ImageIcon size={20} color={COLORS.textMuted} />}
-                                  </div>
-                                  <div style={{ minWidth: 0, flex: 1 }}>
-                                    <div style={{ fontSize: isWideDesktop ? "15px" : "14px", fontWeight: isSelected ? "bold" : "600", color: isSelected ? COLORS.spotifyGreen : COLORS.primary, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{track.title}</div>
-                                    <div style={{ fontSize: isWideDesktop ? "13px" : "12px", color: COLORS.textMuted, marginTop: "2px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", display: "flex", alignItems: "center", gap: "6px" }}>
-                                      <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{track.artist}</span>
-                                      {(!isDesktop || !showDesktopDate) && viewedPlaylistId === "smart_most_played" && (
-                                        <span style={{ color: COLORS.primary, fontSize: "11px", fontWeight: "bold", background: isDarkMode ? "rgba(255,255,255,0.08)" : "rgba(26,43,76,0.08)", border: `1px solid ${COLORS.border}`, padding: "1px 7px", borderRadius: "10px", flexShrink: 0, display: "inline-flex", alignItems: "center", gap: "3px" }}>
-                                          🔥 {(playCounts && playCounts[track.id]) || 0} {((playCounts && playCounts[track.id]) === 1) ? 'play' : 'plays'}
-                                        </span>
-                                      )}
-                                    </div>
-                                  </div>
+                          <SwipeableTrack key={track.id} track={track} onAddQueue={addToQueue} baseColor={COLORS.bgBase} actionColor={COLORS.primary} iconColor={COLORS.bgBase} className={index >= 10 ? "song-row-deferred" : ""}>
+                            <div className={`glass-row song-stack-row ${isSelected ? 'active' : ''}`} onClick={() => handlePlaySong(index, displayedSongs, activePlaylistObj?.name || "Playlist")} style={{
+                              display: "grid",
+                              gridTemplateColumns: isDesktop
+                                ? (showDesktopDate && showDesktopAlbum
+                                    ? "40px minmax(180px, 2fr) minmax(120px, 1.2fr) minmax(100px, 1fr) 90px"
+                                    : (showDesktopAlbum
+                                        ? "40px minmax(180px, 2.5fr) minmax(120px, 1.5fr) 90px"
+                                        : "36px minmax(0, 1fr) 90px"))
+                                : "30px minmax(0, 1fr) auto",
+                              alignItems: "center",
+                              padding: isWideDesktop ? "10px 16px" : "8px 10px",
+                              cursor: "pointer"
+                            }}>
+                              <span style={{ color: isSelected ? COLORS.primary : COLORS.textMuted, fontSize: "14px", fontWeight: isSelected ? "bold" : "normal" }}>{index + 1}</span>
+                              <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0, paddingRight: "8px" }}>
+                                <div style={{ width: isWideDesktop ? "44px" : "40px", height: isWideDesktop ? "44px" : "40px", borderRadius: "6px", backgroundColor: COLORS.imageBg, overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                                  {track.poster_url ? <img src={getOptimizedPosterUrl(track.poster_url, 120)} onError={applyImgFallback(track.poster_url)} loading={index < 20 ? "eager" : "lazy"} decoding="async" fetchPriority={index < 12 ? "auto" : "low"} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <ImageIcon size={20} color={COLORS.textMuted} />}
                                 </div>
-                                {isDesktop && showDesktopAlbum && <span style={{ color: COLORS.textMuted, fontSize: "14px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", paddingRight: "16px" }}>{track.album || '-'}</span>}
-                                {isDesktop && showDesktopDate && (
-                                  viewedPlaylistId === "smart_most_played" ? (
-                                    <span style={{ color: COLORS.primary, fontSize: "14px", fontWeight: "700", paddingRight: "16px", display: "flex", alignItems: "center", gap: "6px" }}>
-                                      🔥 {(playCounts && playCounts[track.id]) || 0} {((playCounts && playCounts[track.id]) === 1) ? 'play' : 'plays'}
-                                    </span>
-                                  ) : (
-                                    <span style={{ color: COLORS.textMuted, fontSize: "14px", paddingRight: "16px" }}>{formatDate(track.added_at || track.created_at)}</span>
-                                  )
-                                )}
-                                <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: isDesktop ? "6px" : "2px", flexShrink: 0 }}>
-                                  <button type="button" title="Add to Queue" onPointerDown={e => e.stopPropagation()} onClick={e => addToQueue(track, e)} style={{ background: "transparent", border: "none", color: COLORS.primary, cursor: "pointer", padding: isDesktop ? "4px" : "8px 6px", minWidth: isDesktop ? "auto" : "32px", minHeight: isDesktop ? "auto" : "32px", display: "inline-flex", alignItems: "center", justifyContent: "center", touchAction: "manipulation" }} className="hover-effect"><ListPlus size={isDesktop ? 18 : 16} style={{ pointerEvents: "none" }} /></button>
-                                  <button type="button" title={likedPlaylist?.playlist_songs?.some(ps => ps.song_id === track.id) ? "Unlike" : "Like"} onPointerDown={e => e.stopPropagation()} onClick={(e) => handleToggleLike(track, e)} style={{ background: "transparent", border: "none", color: COLORS.primary, cursor: "pointer", padding: isDesktop ? "4px" : "8px 6px", minWidth: isDesktop ? "auto" : "32px", minHeight: isDesktop ? "auto" : "32px", display: "inline-flex", alignItems: "center", justifyContent: "center", touchAction: "manipulation" }} className="hover-effect"><Heart size={isDesktop ? 18 : 16} fill={likedPlaylist?.playlist_songs?.some(ps => ps.song_id === track.id) ? COLORS.primary : "none"} style={{ pointerEvents: "none" }} /></button>
-                                  {!activePlaylistObj?.isSmart && (
-                                    <button type="button" title="Remove from playlist" onPointerDown={e => e.stopPropagation()} onClick={e => handleRemoveSongFromPlaylist(viewedPlaylistId, track.id, e)} style={{ background: "transparent", border: "none", color: COLORS.textMuted, cursor: "pointer", padding: isDesktop ? "4px" : "8px 6px", minWidth: isDesktop ? "auto" : "32px", minHeight: isDesktop ? "auto" : "32px", display: "inline-flex", alignItems: "center", justifyContent: "center", touchAction: "manipulation" }} className="hover-effect"><Trash2 size={isDesktop ? 18 : 16} style={{ pointerEvents: "none" }} /></button>
-                                  )}
-                                  {isSelected && isPlaying && (
-                                    <div style={{ display: "flex", alignItems: "flex-end", gap: "2px", height: "14px", width: "16px", paddingBottom: "1px", marginLeft: "4px" }}>
-                                      <div className="eq-bar" style={{ animationDelay: "0s" }}></div>
-                                      <div className="eq-bar" style={{ animationDelay: "0.2s" }}></div>
-                                      <div className="eq-bar" style={{ animationDelay: "0.4s" }}></div>
-                                    </div>
-                                  )}
+                                <div style={{ minWidth: 0, flex: 1 }}>
+                                  <div style={{ fontSize: isWideDesktop ? "15px" : "14px", fontWeight: isSelected ? "bold" : "600", color: isSelected ? COLORS.spotifyGreen : COLORS.primary, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{track.title}</div>
+                                  <div style={{ fontSize: isWideDesktop ? "13px" : "12px", color: COLORS.textMuted, marginTop: "2px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", display: "flex", alignItems: "center", gap: "6px" }}>
+                                    <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{track.artist}</span>
+                                    {(!isDesktop || !showDesktopDate) && viewedPlaylistId === "smart_most_played" && (
+                                      <span style={{ color: COLORS.primary, fontSize: "11px", fontWeight: "bold", background: isDarkMode ? "rgba(255,255,255,0.08)" : "rgba(26,43,76,0.08)", border: `1px solid ${COLORS.border}`, padding: "1px 7px", borderRadius: "10px", flexShrink: 0, display: "inline-flex", alignItems: "center", gap: "3px" }}>
+                                        🔥 {(playCounts && playCounts[track.id]) || 0} {((playCounts && playCounts[track.id]) === 1) ? 'play' : 'plays'}
+                                      </span>
+                                    )}
+                                  </div>
                                 </div>
                               </div>
-                            </SwipeableTrack>
-                            {useWebListGlass && index < displayedSongs.length - 1 && (
-                              <div className="web-list-glass-separator" style={{ marginLeft: isDesktop ? "94px" : "82px", marginRight: "14px" }} />
-                            )}
-                          </React.Fragment>
-                        );
-                      };
-
-                      if (useWebListGlass) {
-                        return (
-                          <div className="web-list-glass-section" style={{ marginTop: "12px" }}>
-                            <div className="web-list-glass-card">
-                              {displayedSongs.map(renderPlaylistRow)}
+                              {isDesktop && showDesktopAlbum && <span style={{ color: COLORS.textMuted, fontSize: "14px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", paddingRight: "16px" }}>{track.album || '-'}</span>}
+                              {isDesktop && showDesktopDate && (
+                                viewedPlaylistId === "smart_most_played" ? (
+                                  <span style={{ color: COLORS.primary, fontSize: "14px", fontWeight: "700", paddingRight: "16px", display: "flex", alignItems: "center", gap: "6px" }}>
+                                    🔥 {(playCounts && playCounts[track.id]) || 0} {((playCounts && playCounts[track.id]) === 1) ? 'play' : 'plays'}
+                                  </span>
+                                ) : (
+                                  <span style={{ color: COLORS.textMuted, fontSize: "14px", paddingRight: "16px" }}>{formatDate(track.added_at || track.created_at)}</span>
+                                )
+                              )}
+                              <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: isDesktop ? "6px" : "2px", flexShrink: 0 }}>
+                                <button type="button" title="Add to Queue" onPointerDown={e => e.stopPropagation()} onClick={e => addToQueue(track, e)} style={{ background: "transparent", border: "none", color: COLORS.primary, cursor: "pointer", padding: isDesktop ? "4px" : "8px 6px", minWidth: isDesktop ? "auto" : "32px", minHeight: isDesktop ? "auto" : "32px", display: "inline-flex", alignItems: "center", justifyContent: "center", touchAction: "manipulation" }} className="hover-effect"><ListPlus size={isDesktop ? 18 : 16} style={{ pointerEvents: "none" }} /></button>
+                                <button type="button" title={likedPlaylist?.playlist_songs?.some(ps => ps.song_id === track.id) ? "Unlike" : "Like"} onPointerDown={e => e.stopPropagation()} onClick={(e) => handleToggleLike(track, e)} style={{ background: "transparent", border: "none", color: COLORS.primary, cursor: "pointer", padding: isDesktop ? "4px" : "8px 6px", minWidth: isDesktop ? "auto" : "32px", minHeight: isDesktop ? "auto" : "32px", display: "inline-flex", alignItems: "center", justifyContent: "center", touchAction: "manipulation" }} className="hover-effect"><Heart size={isDesktop ? 18 : 16} fill={likedPlaylist?.playlist_songs?.some(ps => ps.song_id === track.id) ? COLORS.primary : "none"} style={{ pointerEvents: "none" }} /></button>
+                                {!activePlaylistObj?.isSmart && (
+                                  <button type="button" title="Remove from playlist" onPointerDown={e => e.stopPropagation()} onClick={e => handleRemoveSongFromPlaylist(viewedPlaylistId, track.id, e)} style={{ background: "transparent", border: "none", color: COLORS.textMuted, cursor: "pointer", padding: isDesktop ? "4px" : "8px 6px", minWidth: isDesktop ? "auto" : "32px", minHeight: isDesktop ? "auto" : "32px", display: "inline-flex", alignItems: "center", justifyContent: "center", touchAction: "manipulation" }} className="hover-effect"><Trash2 size={isDesktop ? 18 : 16} style={{ pointerEvents: "none" }} /></button>
+                                )}
+                                {isSelected && isPlaying && (
+                                  <div style={{ display: "flex", alignItems: "flex-end", gap: "2px", height: "14px", width: "16px", paddingBottom: "1px", marginLeft: "4px" }}>
+                                    <div className="eq-bar" style={{ animationDelay: "0s" }}></div>
+                                    <div className="eq-bar" style={{ animationDelay: "0.2s" }}></div>
+                                    <div className="eq-bar" style={{ animationDelay: "0.4s" }}></div>
+                                  </div>
+                                )}
+                              </div>
                             </div>
-                          </div>
+                          </SwipeableTrack>
                         );
-                      }
-
-                      return (
-                        <div style={{ display: "flex", flexDirection: "column", gap: "4px", marginTop: "12px" }}>
-                          {displayedSongs.map(renderPlaylistRow)}
-                        </div>
-                      );
-                    })()}
+                      })}
+                    </div>
                   </>
                 ) : (
                   <div style={{ textAlign: "center", padding: "80px 0", color: COLORS.textMuted }}>
@@ -11435,94 +11370,72 @@ export default function App() {
                   </div>
                 )}
 
-                {displayedSongs.length > 0 ? (() => {
-                  const useWebListGlass = !Capacitor.isNativePlatform() && isDarkMode;
-                  const renderGlobalRow = (track, index) => {
+                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                  {displayedSongs.length > 0 ? displayedSongs.map((track, index) => {
                     const isSelected = currentTrack?.id === track.id;
                     return (
-                      <React.Fragment key={`g-${track.id}`}>
-                        <SwipeableTrack track={track} onAddQueue={addToQueue} baseColor={COLORS.bgBase} actionColor={COLORS.primary} iconColor={COLORS.bgBase} groupedGlass={useWebListGlass} className={index >= 10 ? "song-row-deferred" : ""}>
-                          <div className={`${useWebListGlass ? "web-list-glass-row" : "glass-row song-stack-row"} ${isSelected ? 'active' : ''}`} onClick={() => handlePlaySong(index, displayedSongs, selectedMood ? `${selectedMood} Mood` : (selectedArtist ? `${selectedArtist} Artist` : (selectedAlbum ? `${selectedAlbum} Album` : "Global Library")))} style={{
-                            padding: isWideDesktop ? "12px 18px" : "10px 12px",
-                            cursor: "pointer",
-                            display: "grid",
-                            gridTemplateColumns: isDesktop
-                              ? (showDesktopDate && showDesktopAlbum
-                                  ? "40px minmax(180px, 2fr) minmax(120px, 1.2fr) minmax(100px, 1fr) 90px"
-                                  : (showDesktopAlbum
-                                      ? "40px minmax(180px, 2.5fr) minmax(120px, 1.5fr) 90px"
-                                      : "36px minmax(0, 1fr) 90px"))
-                              : "30px minmax(0, 1fr) auto",
-                            alignItems: "center"
-                          }}>
-                            <span style={{ color: isSelected ? COLORS.primary : COLORS.textMuted, fontSize: "14px", fontWeight: isSelected ? "bold" : "normal" }}>{index + 1}</span>
-                            <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0, paddingRight: "8px" }}>
-                              <div style={{ width: isWideDesktop ? "48px" : "40px", height: isWideDesktop ? "48px" : "40px", borderRadius: useWebListGlass ? "8px" : "6px", backgroundColor: COLORS.imageBg, overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: useWebListGlass ? "0 2px 8px rgba(0, 0, 0, 0.35)" : "none" }}>
-                                {track.poster_url ? <img src={getOptimizedPosterUrl(track.poster_url, 120)} onError={applyImgFallback(track.poster_url)} loading={index < 20 ? "eager" : "lazy"} decoding="async" fetchPriority={index < 12 ? "auto" : "low"} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <ImageIcon size={20} color={COLORS.textMuted} />}
-                              </div>
-                              <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={{ fontSize: isWideDesktop ? "16px" : "14px", fontWeight: isSelected ? "bold" : "600", color: isSelected ? COLORS.spotifyGreen : COLORS.primary, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{track.title}</div>
-                                <div style={{ fontSize: isWideDesktop ? "14px" : "12px", color: COLORS.textMuted, marginTop: "2px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", display: "flex", alignItems: "center", gap: "6px" }}>
-                                  <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{track.artist}</span>
-                                </div>
-                              </div>
+                      <SwipeableTrack key={`g-${track.id}`} track={track} onAddQueue={addToQueue} baseColor={COLORS.bgBase} actionColor={COLORS.primary} iconColor={COLORS.bgBase} className={index >= 10 ? "song-row-deferred" : ""}>
+                        <div className={`glass-row song-stack-row ${isSelected ? 'active' : ''}`} onClick={() => handlePlaySong(index, displayedSongs, selectedMood ? `${selectedMood} Mood` : (selectedArtist ? `${selectedArtist} Artist` : (selectedAlbum ? `${selectedAlbum} Album` : "Global Library")))} style={{
+                          padding: isWideDesktop ? "10px 16px" : "8px 10px",
+                          cursor: "pointer",
+                          display: "grid",
+                          gridTemplateColumns: isDesktop
+                            ? (showDesktopDate && showDesktopAlbum
+                                ? "40px minmax(180px, 2fr) minmax(120px, 1.2fr) minmax(100px, 1fr) 90px"
+                                : (showDesktopAlbum
+                                    ? "40px minmax(180px, 2.5fr) minmax(120px, 1.5fr) 90px"
+                                    : "36px minmax(0, 1fr) 90px"))
+                            : "30px minmax(0, 1fr) auto",
+                          alignItems: "center"
+                        }}>
+                          <span style={{ color: isSelected ? COLORS.primary : COLORS.textMuted, fontSize: "14px", fontWeight: isSelected ? "bold" : "normal" }}>{index + 1}</span>
+                          <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0, paddingRight: "8px" }}>
+                            <div style={{ width: isWideDesktop ? "48px" : "40px", height: isWideDesktop ? "48px" : "40px", borderRadius: "6px", backgroundColor: COLORS.imageBg, overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                              {track.poster_url ? <img src={getOptimizedPosterUrl(track.poster_url, 120)} onError={applyImgFallback(track.poster_url)} loading={index < 20 ? "eager" : "lazy"} decoding="async" fetchPriority={index < 12 ? "auto" : "low"} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <ImageIcon size={20} color={COLORS.textMuted} />}
                             </div>
-                            {isDesktop && showDesktopAlbum && <span style={{ color: COLORS.textMuted, fontSize: "14px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", paddingRight: "16px" }}>{track.album || '-'}</span>}
-                            {isDesktop && showDesktopDate && <span style={{ color: COLORS.textMuted, fontSize: "14px", paddingRight: "16px" }}>{formatDate(track.added_at || track.created_at)}</span>}
-                            <div style={{ display: "flex", alignItems: "center", gap: isDesktop ? "6px" : "2px", flexShrink: 0, justifyContent: "flex-end" }}>
-                              <button type="button" title="Add to Queue" onPointerDown={e => e.stopPropagation()} onClick={(e) => addToQueue(track, e)} style={{ background: "transparent", border: "none", color: COLORS.primary, cursor: "pointer", padding: isDesktop ? "4px" : "8px 6px", minWidth: isDesktop ? "auto" : "32px", minHeight: isDesktop ? "auto" : "32px", display: "inline-flex", alignItems: "center", justifyContent: "center", touchAction: "manipulation" }} className="hover-effect">
-                                <ListPlus size={isDesktop ? 18 : 16} style={{ pointerEvents: "none" }} />
-                              </button>
-                              <button type="button" title={likedPlaylist?.playlist_songs?.some(ps => ps.song_id === track.id) ? "Unlike" : "Like"} onPointerDown={e => e.stopPropagation()} onClick={(e) => handleToggleLike(track, e)} style={{ background: "transparent", border: "none", color: COLORS.primary, cursor: "pointer", padding: isDesktop ? "4px" : "8px 6px", minWidth: isDesktop ? "auto" : "32px", minHeight: isDesktop ? "auto" : "32px", display: "inline-flex", alignItems: "center", justifyContent: "center", touchAction: "manipulation" }} className="hover-effect">
-                                <Heart size={isDesktop ? 18 : 16} fill={likedPlaylist?.playlist_songs?.some(ps => ps.song_id === track.id) ? COLORS.primary : "none"} style={{ pointerEvents: "none" }} />
-                              </button>
-                              {userPlaylists.length > 0 && (
-                                <button type="button" title="Add to Playlist" onPointerDown={e => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); openedFromTrackOptionsRef.current = false; setSongForPlaylistModal(track); }} style={{ background: "transparent", border: "none", color: COLORS.primary, cursor: "pointer", padding: isDesktop ? "4px" : "8px 6px", minWidth: isDesktop ? "auto" : "32px", minHeight: isDesktop ? "auto" : "32px", display: "inline-flex", alignItems: "center", justifyContent: "center", touchAction: "manipulation" }} className="hover-effect">
-                                  <FolderPlus size={isDesktop ? 18 : 16} style={{ pointerEvents: "none" }} />
-                                </button>
-                              )}
-                              {isSelected && isPlaying && (
-                                <div style={{ display: "flex", alignItems: "flex-end", gap: "2px", height: "14px", width: "16px", paddingBottom: "1px", marginLeft: "4px" }}>
-                                  <div className="eq-bar" style={{ animationDelay: "0s" }}></div>
-                                  <div className="eq-bar" style={{ animationDelay: "0.2s" }}></div>
-                                  <div className="eq-bar" style={{ animationDelay: "0.4s" }}></div>
-                                </div>
-                              )}
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ fontSize: isWideDesktop ? "16px" : "14px", fontWeight: isSelected ? "bold" : "600", color: isSelected ? COLORS.spotifyGreen : COLORS.primary, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{track.title}</div>
+                              <div style={{ fontSize: isWideDesktop ? "14px" : "12px", color: COLORS.textMuted, marginTop: "2px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", display: "flex", alignItems: "center", gap: "6px" }}>
+                                <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{track.artist}</span>
+                              </div>
                             </div>
                           </div>
-                        </SwipeableTrack>
-                        {useWebListGlass && index < displayedSongs.length - 1 && (
-                          <div className="web-list-glass-separator" style={{ marginLeft: isDesktop ? "98px" : "82px", marginRight: "14px" }} />
-                        )}
-                      </React.Fragment>
-                    );
-                  };
-
-                  if (useWebListGlass) {
-                    return (
-                      <div className="web-list-glass-section">
-                        <div className="web-list-glass-card">
-                          {displayedSongs.map(renderGlobalRow)}
+                          {isDesktop && showDesktopAlbum && <span style={{ color: COLORS.textMuted, fontSize: "14px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", paddingRight: "16px" }}>{track.album || '-'}</span>}
+                          {isDesktop && showDesktopDate && <span style={{ color: COLORS.textMuted, fontSize: "14px", paddingRight: "16px" }}>{formatDate(track.added_at || track.created_at)}</span>}
+                          <div style={{ display: "flex", alignItems: "center", gap: isDesktop ? "6px" : "2px", flexShrink: 0, justifyContent: "flex-end" }}>
+                            <button type="button" title="Add to Queue" onPointerDown={e => e.stopPropagation()} onClick={(e) => addToQueue(track, e)} style={{ background: "transparent", border: "none", color: COLORS.primary, cursor: "pointer", padding: isDesktop ? "4px" : "8px 6px", minWidth: isDesktop ? "auto" : "32px", minHeight: isDesktop ? "auto" : "32px", display: "inline-flex", alignItems: "center", justifyContent: "center", touchAction: "manipulation" }} className="hover-effect">
+                              <ListPlus size={isDesktop ? 18 : 16} style={{ pointerEvents: "none" }} />
+                            </button>
+                            <button type="button" title={likedPlaylist?.playlist_songs?.some(ps => ps.song_id === track.id) ? "Unlike" : "Like"} onPointerDown={e => e.stopPropagation()} onClick={(e) => handleToggleLike(track, e)} style={{ background: "transparent", border: "none", color: COLORS.primary, cursor: "pointer", padding: isDesktop ? "4px" : "8px 6px", minWidth: isDesktop ? "auto" : "32px", minHeight: isDesktop ? "auto" : "32px", display: "inline-flex", alignItems: "center", justifyContent: "center", touchAction: "manipulation" }} className="hover-effect">
+                              <Heart size={isDesktop ? 18 : 16} fill={likedPlaylist?.playlist_songs?.some(ps => ps.song_id === track.id) ? COLORS.primary : "none"} style={{ pointerEvents: "none" }} />
+                            </button>
+                            {userPlaylists.length > 0 && (
+                              <button type="button" title="Add to Playlist" onPointerDown={e => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); openedFromTrackOptionsRef.current = false; setSongForPlaylistModal(track); }} style={{ background: "transparent", border: "none", color: COLORS.primary, cursor: "pointer", padding: isDesktop ? "4px" : "8px 6px", minWidth: isDesktop ? "auto" : "32px", minHeight: isDesktop ? "auto" : "32px", display: "inline-flex", alignItems: "center", justifyContent: "center", touchAction: "manipulation" }} className="hover-effect">
+                                <FolderPlus size={isDesktop ? 18 : 16} style={{ pointerEvents: "none" }} />
+                              </button>
+                            )}
+                            {isSelected && isPlaying && (
+                              <div style={{ display: "flex", alignItems: "flex-end", gap: "2px", height: "14px", width: "16px", paddingBottom: "1px", marginLeft: "4px" }}>
+                                <div className="eq-bar" style={{ animationDelay: "0s" }}></div>
+                                <div className="eq-bar" style={{ animationDelay: "0.2s" }}></div>
+                                <div className="eq-bar" style={{ animationDelay: "0.4s" }}></div>
+                              </div>
+                            )}
+                          </div>
                         </div>
-                      </div>
+                      </SwipeableTrack>
                     );
-                  }
-
-                  return (
-                    <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                      {displayedSongs.map(renderGlobalRow)}
+                  }) : (
+                    <div style={{ textAlign: "center", padding: "100px 0", color: COLORS.textMuted }}>
+                      {selectedArtist || selectedAlbum
+                        ? <p style={{ margin: 0, fontSize: "16px" }}>No songs found for {selectedArtist || selectedAlbum}.</p>
+                        : searchQuery
+                        ? <p style={{ margin: 0, fontSize: "16px" }}>No results for "{searchQuery}".</p>
+                        : <><ImageIcon size={64} color={COLORS.textMuted} style={{ marginBottom: "16px", opacity: 0.5 }} /><p style={{ margin: 0, fontSize: "18px", fontWeight: "500" }}>Your library is empty. Click "Add Globally" to upload tracks.</p></>
+                      }
                     </div>
-                  );
-                })() : (
-                  <div style={{ textAlign: "center", padding: "100px 0", color: COLORS.textMuted }}>
-                    {selectedArtist || selectedAlbum
-                      ? <p style={{ margin: 0, fontSize: "16px" }}>No songs found for {selectedArtist || selectedAlbum}.</p>
-                      : searchQuery
-                      ? <p style={{ margin: 0, fontSize: "16px" }}>No results for "{searchQuery}".</p>
-                      : <><ImageIcon size={64} color={COLORS.textMuted} style={{ marginBottom: "16px", opacity: 0.5 }} /><p style={{ margin: 0, fontSize: "18px", fontWeight: "500" }}>Your library is empty. Click "Add Globally" to upload tracks.</p></>
-                    }
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             )}
           </div>
