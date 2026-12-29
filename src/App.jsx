@@ -234,29 +234,97 @@ const SwipeableBottomSheet = ({ children, onClose, className, style }) => {
   );
 };
 
-const SwipeableTrack = React.memo(({ track, onAddQueue, children, baseColor, actionColor, iconColor, className = "" }) => {
+const SWIPE_LEFT_TRAY_WIDTH = 204;
+const SWIPE_RIGHT_QUEUE_THRESHOLD = -72;
+
+const SwipeableTrack = React.memo(({ track, onAddQueue, onAddToPlaylist, onToggleLike, isLiked = false, children, baseColor, actionColor, iconColor, className = "" }) => {
+  const instanceIdRef = useRef(`sw-${Math.random().toString(36).slice(2)}`);
   const containerRef = useRef(null);
   const trackRef = useRef(null);
-  const actionBgRef = useRef(null);
+  const leftTrayRef = useRef(null);
+  const rightActionRef = useRef(null);
+  const rightContentRef = useRef(null);
   const startX = useRef(0);
   const startY = useRef(0);
+  const baseTranslate = useRef(0);
   const currentX = useRef(0);
   const isDragging = useRef(false);
   const isHorizontalSwipe = useRef(false);
   const hasSwiped = useRef(false);
+  const isOpenLeftRef = useRef(false);
+  const crossedRightThresholdRef = useRef(false);
+  const [isLeftOpen, setIsLeftOpen] = useState(false);
+  const cleanupDragListenersRef = useRef(null);
 
-  const resetSwipe = () => {
+  const applyVisuals = useCallback((translate, animate = false) => {
     if (trackRef.current) {
-      trackRef.current.style.transition = 'transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1)';
-      trackRef.current.style.transform = 'translateX(0px)';
+      trackRef.current.style.transition = animate ? 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
+      trackRef.current.style.transform = `translateX(${translate}px)`;
     }
+    if (leftTrayRef.current) {
+      leftTrayRef.current.style.transition = animate ? 'opacity 0.2s ease' : 'none';
+      leftTrayRef.current.style.opacity = translate > 6 ? '1' : '0';
+    }
+    if (rightActionRef.current) {
+      rightActionRef.current.style.transition = animate ? 'opacity 0.2s ease, background-color 0.18s ease' : 'background-color 0.18s ease';
+      rightActionRef.current.style.opacity = translate < -6 ? '1' : '0';
+      const committed = translate <= SWIPE_RIGHT_QUEUE_THRESHOLD;
+      rightActionRef.current.style.backgroundColor = committed ? '#1DB954' : '#15803D';
+      if (rightContentRef.current) {
+        rightContentRef.current.style.transform = committed ? 'scale(1.06)' : 'scale(1)';
+      }
+    }
+  }, []);
+
+  const closeRow = useCallback(() => {
+    isOpenLeftRef.current = false;
+    setIsLeftOpen(false);
     currentX.current = 0;
+    baseTranslate.current = 0;
     isHorizontalSwipe.current = false;
     isDragging.current = false;
-    if (actionBgRef.current) {
-      actionBgRef.current.style.opacity = '0';
+    crossedRightThresholdRef.current = false;
+    applyVisuals(0, true);
+  }, [applyVisuals]);
+
+  const openLeftTray = useCallback(() => {
+    isOpenLeftRef.current = true;
+    setIsLeftOpen(true);
+    currentX.current = SWIPE_LEFT_TRAY_WIDTH;
+    baseTranslate.current = SWIPE_LEFT_TRAY_WIDTH;
+    isHorizontalSwipe.current = false;
+    isDragging.current = false;
+    applyVisuals(SWIPE_LEFT_TRAY_WIDTH, true);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('euphony-swipe-open', { detail: { id: instanceIdRef.current } }));
     }
-  };
+  }, [applyVisuals]);
+
+  useEffect(() => {
+    const onOtherRowOpen = (e) => {
+      if (e?.detail?.id !== instanceIdRef.current && (isOpenLeftRef.current || currentX.current !== 0)) {
+        closeRow();
+      }
+    };
+    window.addEventListener('euphony-swipe-open', onOtherRowOpen);
+    return () => {
+      window.removeEventListener('euphony-swipe-open', onOtherRowOpen);
+      cleanupDragListenersRef.current?.();
+    };
+  }, [closeRow]);
+
+  useEffect(() => {
+    if (!isLeftOpen) return undefined;
+    const onDocPointerDown = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        closeRow();
+      }
+    };
+    document.addEventListener('pointerdown', onDocPointerDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onDocPointerDown, true);
+    };
+  }, [isLeftOpen, closeRow]);
 
   const handlePointerDown = (e) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
@@ -267,102 +335,114 @@ const SwipeableTrack = React.memo(({ track, onAddQueue, children, baseColor, act
 
     startX.current = e.clientX;
     startY.current = e.clientY;
-    currentX.current = 0;
+    baseTranslate.current = isOpenLeftRef.current ? SWIPE_LEFT_TRAY_WIDTH : 0;
+    currentX.current = baseTranslate.current;
     isDragging.current = true;
     isHorizontalSwipe.current = false;
+    crossedRightThresholdRef.current = false;
+
+    cleanupDragListenersRef.current?.();
+    const onWinMove = (ev) => handlePointerMoveRef.current?.(ev);
+    const onWinEnd = () => {
+      cleanupDragListenersRef.current?.();
+      handlePointerUpRef.current?.();
+    };
+    window.addEventListener('pointermove', onWinMove, { passive: true });
+    window.addEventListener('pointerup', onWinEnd);
+    window.addEventListener('pointercancel', onWinEnd);
+    window.addEventListener('blur', onWinEnd);
+    cleanupDragListenersRef.current = () => {
+      window.removeEventListener('pointermove', onWinMove);
+      window.removeEventListener('pointerup', onWinEnd);
+      window.removeEventListener('pointercancel', onWinEnd);
+      window.removeEventListener('blur', onWinEnd);
+      cleanupDragListenersRef.current = null;
+    };
   };
 
-  const handlePointerMove = (e) => {
+  const handlePointerMoveRef = useRef(null);
+  const handlePointerUpRef = useRef(null);
+
+  const handlePointerMove = useCallback((e) => {
     if (!isDragging.current) return;
-    const clientX = e.clientX;
-    const clientY = e.clientY;
-    const deltaX = clientX - startX.current;
-    const deltaY = clientY - startY.current;
+    const deltaX = e.clientX - startX.current;
+    const deltaY = e.clientY - startY.current;
 
     if (!isHorizontalSwipe.current) {
-      // If user is clearly scrolling vertically: stop tracking so native vertical scroll proceeds
       if (Math.abs(deltaY) > 12 && Math.abs(deltaY) > Math.abs(deltaX)) {
         isDragging.current = false;
-        resetSwipe();
+        cleanupDragListenersRef.current?.();
+        if (isOpenLeftRef.current) openLeftTray();
+        else closeRow();
         return;
       }
-      // If user is swiping horizontally to the right:
-      if (deltaX > 10 && deltaX > Math.abs(deltaY)) {
+      if (Math.abs(deltaX) > 10 && Math.abs(deltaX) > Math.abs(deltaY)) {
         isHorizontalSwipe.current = true;
         hasSwiped.current = true;
-        if (trackRef.current) {
-          trackRef.current.style.transition = 'none';
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('euphony-swipe-open', { detail: { id: instanceIdRef.current } }));
         }
-      } else if (deltaX < -10 && Math.abs(deltaX) > Math.abs(deltaY)) {
-        // Leftward movement: mark as swipe to avoid accidental tap-play, but don't translate
-        hasSwiped.current = true;
-        return;
       } else {
         return;
       }
     }
 
-    // Horizontal swipe in progress:
-    const maxSwipe = 120;
-    let translate = 0;
-    if (deltaX > 0) {
-      translate = deltaX > maxSwipe ? maxSwipe + (deltaX - maxSwipe) * 0.15 : deltaX;
+    const raw = baseTranslate.current + deltaX;
+    let translate = raw;
+    if (raw > SWIPE_LEFT_TRAY_WIDTH) {
+      translate = SWIPE_LEFT_TRAY_WIDTH + (raw - SWIPE_LEFT_TRAY_WIDTH) * 0.2;
+    } else if (raw < -128) {
+      translate = -128 + (raw + 128) * 0.2;
     }
-    
-    currentX.current = translate;
-    if (trackRef.current) {
-      trackRef.current.style.transform = `translateX(${translate}px)`;
-    }
-    if (actionBgRef.current) {
-      actionBgRef.current.style.opacity = translate > 15 ? '1' : '0';
-    }
-  };
 
-  const handlePointerUp = () => {
+    if (translate <= SWIPE_RIGHT_QUEUE_THRESHOLD && !crossedRightThresholdRef.current) {
+      crossedRightThresholdRef.current = true;
+      if (typeof window !== 'undefined' && window.navigator?.vibrate) {
+        try { window.navigator.vibrate(15); } catch (_) {}
+      }
+    } else if (translate > SWIPE_RIGHT_QUEUE_THRESHOLD && crossedRightThresholdRef.current) {
+      crossedRightThresholdRef.current = false;
+    }
+
+    currentX.current = translate;
+    applyVisuals(translate, false);
+  }, [applyVisuals, closeRow, openLeftTray]);
+
+  const handlePointerUp = useCallback(() => {
     if (!isDragging.current && !isHorizontalSwipe.current) return;
 
     const wasSwiping = isHorizontalSwipe.current;
     const finalX = currentX.current;
-    
+
     isDragging.current = false;
     isHorizontalSwipe.current = false;
-    resetSwipe();
 
-    if (wasSwiping && finalX > 65) {
-      onAddQueue(track);
-      if (typeof window !== 'undefined' && window.navigator && window.navigator.vibrate) {
-        try { window.navigator.vibrate(50); } catch (err) {}
+    if (wasSwiping) {
+      if (finalX <= SWIPE_RIGHT_QUEUE_THRESHOLD) {
+        // Swiped right-to-left far enough -> add directly to queue & close
+        closeRow();
+        onAddQueue?.(track);
+        if (typeof window !== 'undefined' && window.navigator?.vibrate) {
+          try { window.navigator.vibrate(45); } catch (_) {}
+        }
+      } else if (finalX >= (baseTranslate.current > 0 ? SWIPE_LEFT_TRAY_WIDTH * 0.65 : 64)) {
+        // Swiped left-to-right -> snap open to show Queue / Playlist / Like actions
+        openLeftTray();
+      } else {
+        closeRow();
       }
-    }
 
-    if (wasSwiping && finalX > 15) {
       hasSwiped.current = true;
       setTimeout(() => {
         hasSwiped.current = false;
-      }, 250);
+      }, 260);
     } else {
       hasSwiped.current = false;
     }
-  };
+  }, [closeRow, onAddQueue, openLeftTray, track]);
 
-  const handlePointerUpRef = useRef(null);
+  handlePointerMoveRef.current = handlePointerMove;
   handlePointerUpRef.current = handlePointerUp;
-
-  useEffect(() => {
-    const handleGlobalEnd = () => {
-      if (isDragging.current || isHorizontalSwipe.current) {
-        handlePointerUpRef.current?.();
-      }
-    };
-    window.addEventListener('pointerup', handleGlobalEnd);
-    window.addEventListener('pointercancel', handleGlobalEnd);
-    window.addEventListener('blur', handleGlobalEnd);
-    return () => {
-      window.removeEventListener('pointerup', handleGlobalEnd);
-      window.removeEventListener('pointercancel', handleGlobalEnd);
-      window.removeEventListener('blur', handleGlobalEnd);
-    };
-  }, []);
 
   return (
     <div 
@@ -377,15 +457,19 @@ const SwipeableTrack = React.memo(({ track, onAddQueue, children, baseColor, act
         userSelect: 'none'
       }}
       onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerUp}
       onClickCapture={(e) => {
-        // If a button inside was clicked, NEVER swallow it!
+        if (e.target.closest('[data-swipe-action="true"]')) {
+          return;
+        }
+        if (isOpenLeftRef.current && trackRef.current && trackRef.current.contains(e.target)) {
+          e.stopPropagation();
+          e.preventDefault();
+          closeRow();
+          return;
+        }
         if (e.target.closest('button, [role="button"], input, textarea, a')) {
           return;
         }
-        // If a swipe just occurred, swallow the trailing click so the track doesn't play
         if (hasSwiped.current) {
           e.stopPropagation();
           e.preventDefault();
@@ -393,17 +477,147 @@ const SwipeableTrack = React.memo(({ track, onAddQueue, children, baseColor, act
         }
       }}
     >
-      <div ref={actionBgRef} style={{
-        position: 'absolute', top: 0, left: 0, bottom: 0, width: '100%',
-        backgroundColor: actionColor || '#1DB954',
-        display: 'flex', alignItems: 'center', paddingLeft: '24px', zIndex: 0,
-        borderRadius: '12px', opacity: 0, transition: 'opacity 0.2s ease',
-        pointerEvents: 'none'
-      }}>
-        <ListPlus color={iconColor || "#fff"} size={24} style={{ pointerEvents: 'none' }} />
+      {/* LEFT ACTION TRAY (Revealed on Left-to-Right swipe: Queue, Playlist, Like) */}
+      <div
+        ref={leftTrayRef}
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          bottom: 0,
+          width: `${SWIPE_LEFT_TRAY_WIDTH}px`,
+          display: 'grid',
+          gridTemplateColumns: 'repeat(3, 1fr)',
+          zIndex: 0,
+          opacity: 0,
+          pointerEvents: isLeftOpen ? 'auto' : 'none',
+          borderRadius: '12px 0 0 12px',
+          overflow: 'hidden'
+        }}
+      >
+        <button
+          type="button"
+          data-swipe-action="true"
+          onClick={(e) => {
+            e.stopPropagation();
+            closeRow();
+            onAddQueue?.(track, e);
+            if (typeof window !== 'undefined' && window.navigator?.vibrate) {
+              try { window.navigator.vibrate(30); } catch (_) {}
+            }
+          }}
+          style={{
+            background: '#16A34A',
+            border: 'none',
+            color: '#FFFFFF',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '4px',
+            cursor: 'pointer',
+            padding: '0 4px',
+            fontSize: '11px',
+            fontWeight: '700'
+          }}
+        >
+          <ListPlus size={18} style={{ pointerEvents: 'none' }} />
+          <span>Queue</span>
+        </button>
+
+        <button
+          type="button"
+          data-swipe-action="true"
+          onClick={(e) => {
+            e.stopPropagation();
+            closeRow();
+            onAddToPlaylist?.(track, e);
+          }}
+          style={{
+            background: '#EA580C',
+            border: 'none',
+            color: '#FFFFFF',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '4px',
+            cursor: 'pointer',
+            padding: '0 4px',
+            fontSize: '11px',
+            fontWeight: '700'
+          }}
+        >
+          <FolderPlus size={18} style={{ pointerEvents: 'none' }} />
+          <span>Playlist</span>
+        </button>
+
+        <button
+          type="button"
+          data-swipe-action="true"
+          onClick={(e) => {
+            e.stopPropagation();
+            closeRow();
+            onToggleLike?.(track, e);
+            if (typeof window !== 'undefined' && window.navigator?.vibrate) {
+              try { window.navigator.vibrate(30); } catch (_) {}
+            }
+          }}
+          style={{
+            background: isLiked ? '#FA243C' : '#F8FAFC',
+            border: 'none',
+            color: isLiked ? '#FFFFFF' : '#0F172A',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '4px',
+            cursor: 'pointer',
+            padding: '0 4px',
+            fontSize: '11px',
+            fontWeight: '700'
+          }}
+        >
+          <Heart size={18} fill={isLiked ? '#FFFFFF' : '#FA243C'} color={isLiked ? '#FFFFFF' : '#FA243C'} style={{ pointerEvents: 'none' }} />
+          <span>{isLiked ? 'Liked' : 'Like'}</span>
+        </button>
       </div>
 
-      <div ref={trackRef} style={{ position: 'relative', zIndex: 1, backgroundColor: 'transparent', borderRadius: '12px', willChange: 'transform', touchAction: 'pan-y' }}>
+      {/* RIGHT QUICK ACTION (Revealed on Right-to-Left swipe: Add to Queue) */}
+      <div
+        ref={rightActionRef}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          backgroundColor: '#15803D',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'flex-end',
+          paddingRight: '22px',
+          zIndex: 0,
+          borderRadius: '12px',
+          opacity: 0,
+          pointerEvents: 'none'
+        }}
+      >
+        <div
+          ref={rightContentRef}
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '3px',
+            color: '#FFFFFF',
+            transition: 'transform 0.16s ease'
+          }}
+        >
+          <ListPlus size={20} style={{ pointerEvents: 'none' }} />
+          <span style={{ fontSize: '11px', fontWeight: '700', letterSpacing: '0.2px' }}>Queue</span>
+        </div>
+      </div>
+
+      <div ref={trackRef} style={{ position: 'relative', zIndex: 1, backgroundColor: baseColor || 'transparent', borderRadius: '12px', willChange: 'transform', touchAction: 'pan-y' }}>
         {children}
       </div>
     </div>
@@ -11059,8 +11273,20 @@ export default function App() {
                     <div style={{ display: "flex", flexDirection: "column", gap: "4px", marginTop: "12px" }}>
                       {displayedSongs.map((track, index) => {
                         const isSelected = currentTrack?.id === track.id;
+                        const isRowLiked = Boolean(likedPlaylist?.playlist_songs?.some(ps => ps.song_id === track.id));
                         return (
-                          <SwipeableTrack key={track.id} track={track} onAddQueue={addToQueue} baseColor={COLORS.bgBase} actionColor={COLORS.primary} iconColor={COLORS.bgBase} className={index >= 10 ? "song-row-deferred" : ""}>
+                          <SwipeableTrack
+                            key={track.id}
+                            track={track}
+                            onAddQueue={addToQueue}
+                            onAddToPlaylist={(t) => { openedFromTrackOptionsRef.current = false; setSongForPlaylistModal(t); }}
+                            onToggleLike={handleToggleLike}
+                            isLiked={isRowLiked}
+                            baseColor={COLORS.bgPanel}
+                            actionColor={COLORS.primary}
+                            iconColor={COLORS.bgBase}
+                            className={index >= 10 ? "song-row-deferred" : ""}
+                          >
                             <div className={`glass-row song-stack-row ${isSelected ? 'active' : ''}`} onClick={() => handlePlaySong(index, displayedSongs, activePlaylistObj?.name || "Playlist")} style={{
                               display: "grid",
                               gridTemplateColumns: isDesktop
@@ -11373,8 +11599,20 @@ export default function App() {
                 <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                   {displayedSongs.length > 0 ? displayedSongs.map((track, index) => {
                     const isSelected = currentTrack?.id === track.id;
+                    const isRowLiked = Boolean(likedPlaylist?.playlist_songs?.some(ps => ps.song_id === track.id));
                     return (
-                      <SwipeableTrack key={`g-${track.id}`} track={track} onAddQueue={addToQueue} baseColor={COLORS.bgBase} actionColor={COLORS.primary} iconColor={COLORS.bgBase} className={index >= 10 ? "song-row-deferred" : ""}>
+                      <SwipeableTrack
+                        key={`g-${track.id}`}
+                        track={track}
+                        onAddQueue={addToQueue}
+                        onAddToPlaylist={(t) => { openedFromTrackOptionsRef.current = false; setSongForPlaylistModal(t); }}
+                        onToggleLike={handleToggleLike}
+                        isLiked={isRowLiked}
+                        baseColor={COLORS.bgPanel}
+                        actionColor={COLORS.primary}
+                        iconColor={COLORS.bgBase}
+                        className={index >= 10 ? "song-row-deferred" : ""}
+                      >
                         <div className={`glass-row song-stack-row ${isSelected ? 'active' : ''}`} onClick={() => handlePlaySong(index, displayedSongs, selectedMood ? `${selectedMood} Mood` : (selectedArtist ? `${selectedArtist} Artist` : (selectedAlbum ? `${selectedAlbum} Album` : "Global Library")))} style={{
                           padding: isWideDesktop ? "10px 16px" : "8px 10px",
                           cursor: "pointer",
