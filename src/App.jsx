@@ -24,7 +24,7 @@ import {
   Play, Pause, SkipBack, SkipForward, Volume2, VolumeX,
   Shuffle, Repeat, Repeat1, ArrowRight, Loader2, Plus, X, UploadCloud, Image as ImageIcon, Mic2, FolderPlus, Trash2, Clock, Home, ListMusic, LogOut, ChevronDown, RefreshCw, ListPlus, Moon, Sun, SlidersHorizontal, ArrowUpDown, Search, GripVertical, Heart, MoreVertical, User, Disc, Maximize2, Minimize2, Keyboard,
   History, Flame, BarChart2, Sparkles, Blend,
-  Share2, Radio, Users, Copy, Menu
+  Share2, Radio, Users, Copy, Menu, ArrowLeft
 } from "lucide-react";
 import { supabase } from "./supabase";
 import { Capacitor } from '@capacitor/core';
@@ -1645,6 +1645,8 @@ export default function App() {
   const openedFromTrackOptionsRef = useRef(false);
   const isPopStateActionRef = useRef(false);
   const lastPrevClickTimeRef = useRef(0);
+  const mobileNavStackRef = useRef([]);
+  const historyDepthRef = useRef(0);
 
   const prevModalState = useRef({
     isDesktopFullscreen: false,
@@ -1698,6 +1700,7 @@ export default function App() {
       if (currentState[key] && !prevModalState.current[key]) {
         if (!pushed) {
           window.history.pushState({ page: 'modal' }, '', window.location.pathname + window.location.search + '#modal');
+          historyDepthRef.current += 1;
           pushed = true;
         }
       }
@@ -2044,8 +2047,71 @@ export default function App() {
 
   const handleCloseStatsModal = useCallback(() => {
     setShowStatsModal(false);
-    handleSwitchPlaylist(null);
-  }, [handleSwitchPlaylist]);
+  }, []);
+
+  const handleMobileNavigateHome = useCallback(() => {
+    mobileNavStackRef.current = [];
+    setViewedPlaylistId(null);
+    setSelectedArtist(null);
+    setSelectedAlbum(null);
+    setSelectedMood(null);
+    setSearchQuery("");
+    setShowStatsModal(false);
+    setShowMobileMenu(false);
+  }, []);
+
+  const handleMobileNavigatePlaylist = useCallback((targetPlaylistId) => {
+    const isCurrentlyDifferent = viewedPlaylistId !== targetPlaylistId || selectedArtist !== null || selectedAlbum !== null;
+    if (isCurrentlyDifferent) {
+      const currentEntry = {
+        viewedPlaylistId,
+        selectedArtist,
+        selectedAlbum
+      };
+      const stack = mobileNavStackRef.current;
+      const lastEntry = stack[stack.length - 1];
+      const sameAsLast = lastEntry &&
+        lastEntry.viewedPlaylistId === currentEntry.viewedPlaylistId &&
+        lastEntry.selectedArtist === currentEntry.selectedArtist &&
+        lastEntry.selectedAlbum === currentEntry.selectedAlbum;
+      if (!sameAsLast) {
+        mobileNavStackRef.current = [...stack.slice(-14), currentEntry];
+      }
+    }
+    setViewedPlaylistId(targetPlaylistId);
+    setSearchQuery("");
+    setSelectedArtist(null);
+    setSelectedAlbum(null);
+    setSelectedMood(null);
+    setShowStatsModal(false);
+    setShowMobileMenu(false);
+  }, [viewedPlaylistId, selectedArtist, selectedAlbum]);
+
+  const handleMobileStepBack = useCallback(() => {
+    if (selectedAlbum !== null) {
+      setSelectedAlbum(null);
+      return;
+    }
+    if (selectedArtist !== null) {
+      setSelectedArtist(null);
+      return;
+    }
+    if (mobileNavStackRef.current.length > 0) {
+      const prevView = mobileNavStackRef.current.pop();
+      setViewedPlaylistId(prevView?.viewedPlaylistId ?? null);
+      setSelectedArtist(prevView?.selectedArtist ?? null);
+      setSelectedAlbum(prevView?.selectedAlbum ?? null);
+      setSearchQuery("");
+      setSelectedMood(null);
+      setShowStatsModal(false);
+      return;
+    }
+    if (viewedPlaylistId !== null) {
+      setViewedPlaylistId(null);
+      setSearchQuery("");
+      setSelectedMood(null);
+    }
+  }, [viewedPlaylistId, selectedArtist, selectedAlbum]);
 
   const handleOpenStatsModal = useCallback(() => {
     if (showStatsModal) {
@@ -3016,6 +3082,7 @@ export default function App() {
         window.hasPushedInitialState = true;
         if (!window.location.hash) {
           window.history.pushState({ page: 'euphony-home' }, '', window.location.pathname + window.location.search + '#home');
+          historyDepthRef.current += 1;
         }
       }
     };
@@ -3110,15 +3177,25 @@ export default function App() {
         setIsMobilePlayerOpen(false);
         handled = true;
       }
-      // Tier 6: View filters & playlists
-      else if (s.viewedPlaylistId !== null) {
-        setViewedPlaylistId(null);
+      // Tier 6: View filters, side-drawer navigation stack & playlists (Home is always the final destination)
+      else if (s.selectedAlbum !== null) {
+        setSelectedAlbum(null);
         handled = true;
       } else if (s.selectedArtist !== null) {
         setSelectedArtist(null);
         handled = true;
-      } else if (s.selectedAlbum !== null) {
-        setSelectedAlbum(null);
+      } else if (mobileNavStackRef.current.length > 0) {
+        const prevView = mobileNavStackRef.current.pop();
+        setViewedPlaylistId(prevView?.viewedPlaylistId ?? null);
+        setSelectedArtist(prevView?.selectedArtist ?? null);
+        setSelectedAlbum(prevView?.selectedAlbum ?? null);
+        setSearchQuery("");
+        setSelectedMood(null);
+        handled = true;
+      } else if (s.viewedPlaylistId !== null) {
+        setViewedPlaylistId(null);
+        setSearchQuery("");
+        setSelectedMood(null);
         handled = true;
       }
 
@@ -3127,13 +3204,14 @@ export default function App() {
         exitWarningRef.current = false;
         setShowExitToast(false);
       } else {
-        // Double-back to exit logic applies universally (both desktop and mobile)
+        // Double-back to exit logic applies universally on the Home screen
         if (!exitWarningRef.current) {
           exitWarningRef.current = true;
           setShowExitToast(true);
           if (!isNativeHardwareBack) {
             // Push a unique hash so Chrome respects the push state and traps them for the first back press
             window.history.pushState({ page: 'euphony-exit' }, '', window.location.pathname + window.location.search + '#exit');
+            historyDepthRef.current += 1;
           }
           setTimeout(() => { exitWarningRef.current = false; setShowExitToast(false); }, 2500);
         } else {
@@ -3144,13 +3222,18 @@ export default function App() {
             CapApp.minimizeApp().catch(() => {});
           } else {
             // Actually exit the app on the second consecutive back press
-            window.history.back();
+            const stepsToExit = Math.max(1, historyDepthRef.current);
+            historyDepthRef.current = 0;
+            window.history.go(-stepsToExit);
           }
         }
       }
     };
 
-    const handlePopState = () => processBackNavigation(false);
+    const handlePopState = () => {
+      if (historyDepthRef.current > 0) historyDepthRef.current -= 1;
+      processBackNavigation(false);
+    };
     window.addEventListener('popstate', handlePopState);
 
     let nativeBackListener = null;
@@ -10258,7 +10341,7 @@ export default function App() {
           }}
           title={isRefreshing ? "Refreshing Euphony..." : "Click Euphony to refresh"}
         >
-          <h1 style={{ margin: 0, fontSize: isDesktop ? (isWideDesktop ? "24px" : "20px") : "20px", color: COLORS.primary, fontWeight: "800", letterSpacing: "-0.5px", lineHeight: 1 }}>
+          <h1 style={{ margin: 0, fontSize: isDesktop ? (isWideDesktop ? "24px" : "20px") : "27px", color: COLORS.primary, fontWeight: "800", letterSpacing: isDesktop ? "-0.5px" : "-0.7px", lineHeight: 1 }}>
             Euphony
           </h1>
         </button>
@@ -10349,9 +10432,12 @@ export default function App() {
         const rawDisplayName = session?.user?.user_metadata?.full_name || session?.user?.user_metadata?.name || (userEmail ? userEmail.split("@")[0] : "Euphony Listener");
         const displayName = rawDisplayName.trim() || "Euphony Listener";
         const avatarInitial = displayName.charAt(0).toUpperCase();
+        const isHomeActive = viewedPlaylistId === null && !showStatsModal && !selectedArtist && !selectedAlbum;
+        const isLikedActive = !!(likedPlaylist && viewedPlaylistId === likedPlaylist.id && !showStatsModal);
         const isRecentActive = viewedPlaylistId === "smart_recently_played" && !showStatsModal;
         const isTopActive = viewedPlaylistId === "smart_most_played" && !showStatsModal;
         const isStatsActive = !!showStatsModal;
+        const customDrawerPlaylists = userPlaylists.filter(pl => pl.name !== "Liked Songs");
         return (
           <div
             className={mobileMenuClosing ? "fade-exit" : "fade-enter"}
@@ -10436,17 +10522,65 @@ export default function App() {
                 </button>
               </div>
 
-              {/* LIBRARY & INSIGHTS (Recent, Top, Listening Stats) */}
+              {/* PRIMARY NAVIGATION (Home, Liked Songs, Recents, Top, Listening Stats) */}
               <div style={{ display: "flex", flexDirection: "column", gap: "4px", marginBottom: "12px" }}>
                 <button
-                  onClick={() => { setShowMobileMenu(false); handleSwitchPlaylist("smart_recently_played"); }}
+                  onClick={handleMobileNavigateHome}
+                  className="mobile-menu-row"
+                  style={{
+                    width: "100%",
+                    background: isHomeActive ? COLORS.hover : "transparent",
+                    border: "none",
+                    borderRadius: "12px",
+                    padding: "11px 12px",
+                    color: isHomeActive ? COLORS.primary : COLORS.textMain,
+                    fontSize: "15px",
+                    fontWeight: isHomeActive ? "700" : "600",
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "14px",
+                    textAlign: "left"
+                  }}
+                >
+                  <Home size={20} color={COLORS.primary} />
+                  <span>Home</span>
+                </button>
+
+                {likedPlaylist && (
+                  <button
+                    onClick={() => handleMobileNavigatePlaylist(likedPlaylist.id)}
+                    className="mobile-menu-row"
+                    style={{
+                      width: "100%",
+                      background: isLikedActive ? COLORS.hover : "transparent",
+                      border: "none",
+                      borderRadius: "12px",
+                      padding: "11px 12px",
+                      color: isLikedActive ? COLORS.primary : COLORS.textMain,
+                      fontSize: "15px",
+                      fontWeight: isLikedActive ? "700" : "600",
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "14px",
+                      textAlign: "left"
+                    }}
+                  >
+                    <Heart size={20} color={COLORS.primary} fill={isLikedActive ? COLORS.primary : "none"} />
+                    <span>Liked Songs</span>
+                  </button>
+                )}
+
+                <button
+                  onClick={() => handleMobileNavigatePlaylist("smart_recently_played")}
                   className="mobile-menu-row"
                   style={{
                     width: "100%",
                     background: isRecentActive ? COLORS.hover : "transparent",
                     border: "none",
                     borderRadius: "12px",
-                    padding: "12px 12px",
+                    padding: "11px 12px",
                     color: isRecentActive ? COLORS.primary : COLORS.textMain,
                     fontSize: "15px",
                     fontWeight: isRecentActive ? "700" : "600",
@@ -10462,14 +10596,14 @@ export default function App() {
                 </button>
 
                 <button
-                  onClick={() => { setShowMobileMenu(false); handleSwitchPlaylist("smart_most_played"); }}
+                  onClick={() => handleMobileNavigatePlaylist("smart_most_played")}
                   className="mobile-menu-row"
                   style={{
                     width: "100%",
                     background: isTopActive ? COLORS.hover : "transparent",
                     border: "none",
                     borderRadius: "12px",
-                    padding: "12px 12px",
+                    padding: "11px 12px",
                     color: isTopActive ? COLORS.primary : COLORS.textMain,
                     fontSize: "15px",
                     fontWeight: isTopActive ? "700" : "600",
@@ -10492,7 +10626,7 @@ export default function App() {
                     background: isStatsActive ? COLORS.hover : "transparent",
                     border: "none",
                     borderRadius: "12px",
-                    padding: "12px 12px",
+                    padding: "11px 12px",
                     color: isStatsActive ? COLORS.primary : COLORS.textMain,
                     fontSize: "15px",
                     fontWeight: isStatsActive ? "700" : "600",
@@ -10508,7 +10642,48 @@ export default function App() {
                 </button>
               </div>
 
-              <div style={{ height: "1px", background: COLORS.border, margin: "4px 0 12px 0" }} />
+              {customDrawerPlaylists.length > 0 && (
+                <>
+                  <div style={{ height: "1px", background: COLORS.border, margin: "2px 0 12px 0" }} />
+                  <div style={{ display: "flex", flexDirection: "column", gap: "4px", marginBottom: "12px" }}>
+                    <span style={{ fontSize: "11px", fontWeight: "700", color: COLORS.textMuted, textTransform: "uppercase", letterSpacing: "1px", padding: "0 12px 4px 12px" }}>
+                      Playlists
+                    </span>
+                    {customDrawerPlaylists.map(pl => {
+                      const isPlActive = viewedPlaylistId === pl.id && !showStatsModal;
+                      return (
+                        <button
+                          key={pl.id}
+                          onClick={() => handleMobileNavigatePlaylist(pl.id)}
+                          className="mobile-menu-row"
+                          style={{
+                            width: "100%",
+                            background: isPlActive ? COLORS.hover : "transparent",
+                            border: "none",
+                            borderRadius: "12px",
+                            padding: "10px 12px",
+                            color: isPlActive ? COLORS.primary : COLORS.textMain,
+                            fontSize: "14.5px",
+                            fontWeight: isPlActive ? "700" : "600",
+                            cursor: "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "12px",
+                            textAlign: "left"
+                          }}
+                        >
+                          {renderMiniPlaylistCover(pl, 24)}
+                          <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                            {pl.name}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+
+              <div style={{ height: "1px", background: COLORS.border, margin: "2px 0 12px 0" }} />
 
               {/* ACTIONS & THEME (Theme Toggle, Live Jam, Add Song, New Playlist) */}
               <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
@@ -10728,58 +10903,70 @@ export default function App() {
         {/* CENTER CONTENT */}
         <div style={{ flex: 1, minWidth: 0, background: COLORS.bgPanel, borderRadius: isDesktop ? "12px" : "0", padding: isDesktop ? (isWideDesktop ? "32px" : "18px 14px") : "16px", overflowY: "auto", display: "flex", flexDirection: "column", paddingBottom: isDesktop ? "32px" : (Capacitor.isNativePlatform() ? (currentTrack ? "calc(98px + max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px)))" : "calc(24px + max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px)))") : (currentTrack ? "100px" : "32px")), border: isDesktop ? `1px solid ${COLORS.border}` : "none" }} className="custom-scrollbar main-scroll-container">
 
-          {/* MOBILE PLAYLIST TABS */}
-          {!isDesktop && !selectedArtist && (
-            <div style={{ display: "flex", gap: "8px", overflowX: "auto", paddingBottom: "12px", marginBottom: "14px", flexShrink: 0 }} className="custom-scrollbar horizontal-scroll-container">
-              <button onClick={() => handleSwitchPlaylist(null)} style={{ background: viewedPlaylistId === null && !showStatsModal ? COLORS.primary : "transparent", color: viewedPlaylistId === null && !showStatsModal ? COLORS.bgPanel : COLORS.primary, border: `1px solid ${COLORS.primary}`, borderRadius: "20px", padding: "8px 16px", fontSize: "13px", fontWeight: "bold", cursor: "pointer", whiteSpace: "nowrap", transition: "all 0.2s ease" }}>
-                Global Library
-              </button>
-              {likedPlaylist && (
-                <button onClick={() => handleSwitchPlaylist(likedPlaylist.id)} style={{ background: viewedPlaylistId === likedPlaylist.id && !showStatsModal ? COLORS.primary : "transparent", color: viewedPlaylistId === likedPlaylist.id && !showStatsModal ? COLORS.bgPanel : COLORS.primary, border: `1px solid ${COLORS.primary}`, borderRadius: "20px", padding: "8px 16px", fontSize: "13px", fontWeight: "bold", cursor: "pointer", whiteSpace: "nowrap", transition: "all 0.2s ease", display: "flex", alignItems: "center", gap: "6px" }}>
-                  <Heart size={14} fill={viewedPlaylistId === likedPlaylist.id && !showStatsModal ? COLORS.bgPanel : "none"} /> Liked Songs
-                </button>
+          {/* MOBILE HOME HEADING & WRAPPED PILL (Playlists, Recent, Top, Stats live in mobile side drawer) */}
+          {!isDesktop && viewedPlaylistId === null && !showStatsModal && !selectedArtist && !selectedAlbum && (
+            <>
+              <h2 style={{ margin: "0 0 14px 0", fontSize: "28px", fontWeight: "800", letterSpacing: "-0.6px", color: COLORS.primary, lineHeight: 1.15, flexShrink: 0 }}>
+                Home
+              </h2>
+              {wrappedEligibility.isWithinOfficialDates && (
+                <div style={{ display: "flex", gap: "8px", marginBottom: "22px", flexShrink: 0 }}>
+                  <button
+                    onClick={handleOpenWrapped}
+                    className="hover-effect pulse-animation"
+                    style={{
+                      background: "linear-gradient(135deg, #ff007f, #7928ca)",
+                      color: "#fff",
+                      border: "none",
+                      borderRadius: "20px",
+                      padding: "9px 18px",
+                      fontSize: "12px",
+                      fontWeight: "bold",
+                      cursor: "pointer",
+                      whiteSpace: "nowrap",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: "6px",
+                      boxShadow: "0 4px 14px rgba(255, 0, 127, 0.4)"
+                    }}
+                  >
+                    <Sparkles size={13} /> Wrapped
+                  </button>
+                </div>
               )}
-              {userPlaylists.filter(pl => pl.name !== "Liked Songs").map(pl => (
-                <button key={pl.id} onClick={() => handleSwitchPlaylist(pl.id)} style={{ background: viewedPlaylistId === pl.id && !showStatsModal ? COLORS.primary : "transparent", color: viewedPlaylistId === pl.id && !showStatsModal ? COLORS.bgPanel : COLORS.primary, border: `1px solid ${COLORS.primary}`, borderRadius: "20px", padding: "8px 16px", fontSize: "13px", fontWeight: "bold", cursor: "pointer", whiteSpace: "nowrap", transition: "all 0.2s ease" }}>
-                  🔒 {pl.name}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* MOBILE WRAPPED QUICK PILL (Recent, Top, Stats moved into mobile menu drawer) */}
-          {!isDesktop && !selectedArtist && wrappedEligibility.isWithinOfficialDates && (
-            <div style={{ display: "flex", gap: "8px", marginBottom: "22px", flexShrink: 0 }}>
-              <button
-                onClick={handleOpenWrapped}
-                className="hover-effect pulse-animation"
-                style={{
-                  background: "linear-gradient(135deg, #ff007f, #7928ca)",
-                  color: "#fff",
-                  border: "none",
-                  borderRadius: "20px",
-                  padding: "9px 18px",
-                  fontSize: "12px",
-                  fontWeight: "bold",
-                  cursor: "pointer",
-                  whiteSpace: "nowrap",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "6px",
-                  boxShadow: "0 4px 14px rgba(255, 0, 127, 0.4)"
-                }}
-              >
-                <Sparkles size={13} /> Wrapped
-              </button>
-            </div>
+            </>
           )}
 
           <div key={viewedPlaylistId || 'global'} className="fade-enter" style={{ width: "100%" }}>
 
             {/* PLAYLIST HERO */}
             {viewedPlaylistId !== null && activePlaylistObj && (
-              <div style={{ background: `linear-gradient(180deg, ${COLORS.heroTop} 0%, ${COLORS.bgPanel} 100%)`, padding: isDesktop ? (isWideDesktop ? "40px 32px" : "24px 20px") : "24px", borderRadius: "12px", marginBottom: isWideDesktop ? "32px" : "20px", display: "flex", alignItems: isDesktop ? "flex-end" : "center", flexDirection: isDesktop ? "row" : "column", gap: isWideDesktop ? "24px" : "16px", border: `1px solid ${COLORS.border}` }}>
+              <div style={{ position: "relative", background: `linear-gradient(180deg, ${COLORS.heroTop} 0%, ${COLORS.bgPanel} 100%)`, padding: isDesktop ? (isWideDesktop ? "40px 32px" : "24px 20px") : "24px", borderRadius: "12px", marginBottom: isWideDesktop ? "32px" : "20px", display: "flex", alignItems: isDesktop ? "flex-end" : "center", flexDirection: isDesktop ? "row" : "column", gap: isWideDesktop ? "24px" : "16px", border: `1px solid ${COLORS.border}` }}>
+                {!isDesktop && (
+                  <button
+                    onClick={handleMobileStepBack}
+                    aria-label="Go back"
+                    className="hover-effect"
+                    style={{
+                      position: "absolute",
+                      top: "14px",
+                      left: "14px",
+                      width: "34px",
+                      height: "34px",
+                      borderRadius: "50%",
+                      border: `1px solid ${COLORS.border}`,
+                      background: isDarkMode ? "rgba(18, 26, 47, 0.55)" : "rgba(255, 255, 255, 0.65)",
+                      color: COLORS.primary,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      cursor: "pointer"
+                    }}
+                  >
+                    <ArrowLeft size={18} />
+                  </button>
+                )}
                 {renderPlaylistCover()}
                 <div style={{ flex: 1, minWidth: 0, textAlign: isDesktop ? "left" : "center" }}>
                   {!activePlaylistObj?.isSmart && (
