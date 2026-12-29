@@ -36,3 +36,7 @@ cpsimhz1_complete_vault/
 cpsimhz1_complete_vault.zip
 raw_media_backup/
 *.zip.part*
+
+.venv*/
+colab/.venv_rtx/
+backups/

@@ -24,7 +24,7 @@ import {
   Play, Pause, SkipBack, SkipForward, Volume2, VolumeX,
   Shuffle, Repeat, Repeat1, ArrowRight, Loader2, Plus, X, UploadCloud, Image as ImageIcon, Mic2, FolderPlus, Trash2, Clock, Home, ListMusic, LogOut, ChevronDown, RefreshCw, ListPlus, Moon, Sun, SlidersHorizontal, ArrowUpDown, Search, GripVertical, Heart, MoreVertical, User, Disc, Maximize2, Minimize2, Keyboard,
   History, Flame, BarChart2, Sparkles, Blend,
-  Share2, Radio, Users, Copy
+  Share2, Radio, Users, Copy, Menu
 } from "lucide-react";
 import { supabase } from "./supabase";
 import { Capacitor } from '@capacitor/core';
@@ -1658,6 +1658,7 @@ export default function App() {
     showTrackArtistsModal: false,
     showStatsModal: false,
     showJamModal: false,
+    showMobileMenu: false,
     hasSongForPlaylist: false,
     hasViewedPlaylist: false,
     hasSelectedArtist: false,
@@ -1678,6 +1679,7 @@ export default function App() {
       showTrackArtistsModal,
       showStatsModal,
       showJamModal,
+      showMobileMenu,
       hasSongForPlaylist: !!songForPlaylistModal,
       hasViewedPlaylist: viewedPlaylistId !== null,
       hasSelectedArtist: selectedArtist !== null,
@@ -1700,7 +1702,7 @@ export default function App() {
       }
     }
     prevModalState.current = currentState;
-  }, [isDesktopFullscreen, showFullscreenQueueModal, isMobilePlayerOpen, showQueue, showMixer, showUploadModal, showPlaylistModal, showTrackOptionsModal, showSleepTimerModal, showTrackArtistsModal, showStatsModal, songForPlaylistModal, viewedPlaylistId, selectedArtist, selectedAlbum]);
+  }, [isDesktopFullscreen, showFullscreenQueueModal, isMobilePlayerOpen, showQueue, showMixer, showUploadModal, showPlaylistModal, showTrackOptionsModal, showSleepTimerModal, showTrackArtistsModal, showStatsModal, showJamModal, showMobileMenu, songForPlaylistModal, viewedPlaylistId, selectedArtist, selectedAlbum]);
   const stateRefs = useRef({});
 
   const pendingAutoPlayRef = useRef(false);
@@ -1870,8 +1872,13 @@ export default function App() {
   const { render: renderQueueToast, isClosing: queueToastClosing, data: safeQueueToast } = useAnimatedPresence(!!queueToast, queueToast, 300);
   const { render: renderExitToast, isClosing: exitToastClosing } = useAnimatedPresence(showExitToast, null, 300);
   const { render: renderShortcuts, isClosing: shortcutsClosing } = useAnimatedPresence(showShortcutsModal, null, 250);
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
+  useEffect(() => {
+    if (isDesktop && showMobileMenu) setShowMobileMenu(false);
+  }, [isDesktop, showMobileMenu]);
   const { render: renderStats, isClosing: statsClosing } = useAnimatedPresence(showStatsModal, null, 300);
   const { render: renderJam, isClosing: jamClosing } = useAnimatedPresence(showJamModal, null, 300);
+  const { render: renderMobileMenu, isClosing: mobileMenuClosing } = useAnimatedPresence(showMobileMenu && !isDesktop, null, 280);
 
   const rawViewedSongs = useMemo(() => {
     if (viewedPlaylistId === null) return playlist;
@@ -2945,6 +2952,7 @@ export default function App() {
       showTrackArtistsModal,
       showStatsModal,
       showJamModal,
+      showMobileMenu,
       isMobilePlayerOpen,
       viewedPlaylistId,
       showQueue,
@@ -2964,6 +2972,7 @@ export default function App() {
     showTrackArtistsModal,
     showStatsModal,
     showJamModal,
+    showMobileMenu,
     isMobilePlayerOpen,
     viewedPlaylistId,
     showQueue,
@@ -3075,6 +3084,9 @@ export default function App() {
         handled = true;
       } else if (s.showJamModal) {
         setShowJamModal(false);
+        handled = true;
+      } else if (s.showMobileMenu) {
+        setShowMobileMenu(false);
         handled = true;
       }
       // Tier 4: Overlay panels (Queue & Mixer)
@@ -7977,6 +7989,8 @@ export default function App() {
         @keyframes slideDown { to { transform: translate3d(0, 100%, 0); } }
         @keyframes playerDrawerUp { from { transform: translate3d(0, 100%, 0); } to { transform: translate3d(0, 0, 0); } }
         @keyframes playerDrawerDown { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, 100%, 0); } }
+        @keyframes drawerRightIn { from { transform: translate3d(100%, 0, 0); } to { transform: translate3d(0, 0, 0); } }
+        @keyframes drawerRightOut { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(100%, 0, 0); } }
         @keyframes popIn { 0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.95); } 99% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; } 100% { transform: none; opacity: 1; } }
         @keyframes popOut { from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } to { opacity: 0; transform: translate3d(0, 0, 0) scale(0.95); } }
         @keyframes toastUp { 0% { opacity: 0; transform: translate3d(-50%, 20px, 0); } 99% { transform: translate3d(-50%, 0, 0); opacity: 1; } 100% { transform: translate3d(-50%, 0, 0); opacity: 1; } }
@@ -8030,6 +8044,10 @@ export default function App() {
         .slide-down-exit { animation: slideDown 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards; will-change: transform; backface-visibility: hidden; }
         .player-drawer-enter { animation: playerDrawerUp 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards; will-change: transform; backface-visibility: hidden; contain: layout style paint; isolation: isolate; }
         .player-drawer-exit { animation: playerDrawerDown 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards; will-change: transform; backface-visibility: hidden; contain: layout style paint; isolation: isolate; }
+        .drawer-right-enter { animation: drawerRightIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; will-change: transform; backface-visibility: hidden; }
+        .drawer-right-exit { animation: drawerRightOut 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards; will-change: transform; backface-visibility: hidden; }
+        .mobile-menu-row { transition: background-color 0.18s ease, transform 0.15s ease; -webkit-tap-highlight-color: transparent; }
+        .mobile-menu-row:active { transform: scale(0.98); background: ${COLORS.hover} !important; }
         .pop-enter { animation: popIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards; will-change: transform, opacity; backface-visibility: hidden; }
         .pop-exit { animation: popOut 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards; will-change: transform, opacity; backface-visibility: hidden; }
         .toast-enter { animation: toastUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards; will-change: transform, opacity; }
@@ -10245,47 +10263,407 @@ export default function App() {
           </h1>
         </button>
         <div style={{ display: "flex", gap: isDesktop ? (isWideDesktop ? "12px" : "8px") : "6px", alignItems: "center", flexShrink: 0 }}>
-          <button className="hover-effect" onClick={toggleDarkMode} style={{ background: "transparent", border: `1px solid ${COLORS.primary}`, borderRadius: "20px", padding: isDesktop ? (isWideDesktop ? "8px 16px" : "6px 12px") : "8px 12px", color: COLORS.primary, cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", fontWeight: "bold" }}>
-            {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
-            {isDesktop && (isDarkMode ? " Light" : " Dark")}
-          </button>
-          <button
-            className="hover-effect"
-            onClick={() => setShowJamModal(true)}
-            style={{
-              background: jamRoomId ? "rgba(34, 197, 94, 0.2)" : "transparent",
-              border: `1px solid ${jamRoomId ? "#22c55e" : COLORS.primary}`,
-              borderRadius: "20px",
-              padding: isDesktop ? (isWideDesktop ? "8px 16px" : "6px 12px") : "8px 12px",
-              color: jamRoomId ? "#22c55e" : COLORS.primary,
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-              fontSize: "13px",
-              fontWeight: "bold"
-            }}
-            title={jamRoomId ? `Live Jam: ${jamRoomId} (${jamListenersCount})` : "Start or Join Live Jam"}
-          >
-            <Radio size={16} />
-            {isDesktop ? (jamRoomId ? `Jam (${jamRoomId})` : "Live Jam") : ""}
-          </button>
-          {isDesktop && (
-            <button className="hover-effect" onClick={() => setShowShortcutsModal(true)} title="Keyboard Shortcuts (?)" style={{ background: COLORS.primary, border: "none", borderRadius: "20px", padding: isWideDesktop ? "8px 16px" : "6px 10px", color: COLORS.bgPanel, cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", fontWeight: "bold" }}>
-              <Keyboard size={16} color={COLORS.bgPanel} /> {isWideDesktop ? "Shortcuts" : ""}
+          {isDesktop ? (
+            <>
+              <button className="hover-effect" onClick={toggleDarkMode} style={{ background: "transparent", border: `1px solid ${COLORS.primary}`, borderRadius: "20px", padding: isWideDesktop ? "8px 16px" : "6px 12px", color: COLORS.primary, cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", fontWeight: "bold" }}>
+                {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
+                {isDarkMode ? " Light" : " Dark"}
+              </button>
+              <button
+                className="hover-effect"
+                onClick={() => setShowJamModal(true)}
+                style={{
+                  background: jamRoomId ? "rgba(34, 197, 94, 0.2)" : "transparent",
+                  border: `1px solid ${jamRoomId ? "#22c55e" : COLORS.primary}`,
+                  borderRadius: "20px",
+                  padding: isWideDesktop ? "8px 16px" : "6px 12px",
+                  color: jamRoomId ? "#22c55e" : COLORS.primary,
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  fontSize: "13px",
+                  fontWeight: "bold"
+                }}
+                title={jamRoomId ? `Live Jam: ${jamRoomId} (${jamListenersCount})` : "Start or Join Live Jam"}
+              >
+                <Radio size={16} />
+                {jamRoomId ? `Jam (${jamRoomId})` : "Live Jam"}
+              </button>
+              <button className="hover-effect" onClick={() => setShowShortcutsModal(true)} title="Keyboard Shortcuts (?)" style={{ background: COLORS.primary, border: "none", borderRadius: "20px", padding: isWideDesktop ? "8px 16px" : "6px 10px", color: COLORS.bgPanel, cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", fontWeight: "bold" }}>
+                <Keyboard size={16} color={COLORS.bgPanel} /> {isWideDesktop ? "Shortcuts" : ""}
+              </button>
+              <button className="hover-effect" onClick={() => setShowUploadModal(true)} style={{ background: COLORS.primary, border: "none", borderRadius: "20px", padding: isWideDesktop ? "8px 16px" : "6px 12px", color: COLORS.bgPanel, cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", fontWeight: "bold" }}>
+                <Plus size={16} color={COLORS.bgPanel} />{isWideDesktop ? " Add Globally" : " Add"}
+              </button>
+              <button className="hover-effect" onClick={() => setShowPlaylistModal(true)} style={{ background: COLORS.primary, border: "none", borderRadius: "20px", padding: isWideDesktop ? "8px 16px" : "6px 12px", color: COLORS.bgPanel, cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", fontWeight: "bold" }}>
+                <FolderPlus size={16} color={COLORS.bgPanel} />{isWideDesktop ? " New Playlist" : " Playlist"}
+              </button>
+              <button className="hover-effect" onClick={handleLogout} style={{ background: "transparent", border: `1px solid ${COLORS.primary}`, borderRadius: "20px", padding: isWideDesktop ? "8px 16px" : "6px 12px", color: COLORS.primary, cursor: "pointer", fontSize: "13px", fontWeight: "bold", display: "flex", alignItems: "center" }}>
+                {isWideDesktop ? "Log Out" : <LogOut size={16} />}
+              </button>
+            </>
+          ) : (
+            <button
+              className="hover-effect"
+              onClick={() => setShowMobileMenu(true)}
+              aria-label="Open menu"
+              style={{
+                position: "relative",
+                background: COLORS.hover,
+                border: `1px solid ${COLORS.border}`,
+                borderRadius: "50%",
+                width: "38px",
+                height: "38px",
+                color: COLORS.primary,
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                WebkitTapHighlightColor: "transparent"
+              }}
+            >
+              <Menu size={20} />
+              {jamRoomId && (
+                <span
+                  style={{
+                    position: "absolute",
+                    top: "6px",
+                    right: "6px",
+                    width: "7px",
+                    height: "7px",
+                    borderRadius: "50%",
+                    background: "#22c55e",
+                    boxShadow: `0 0 0 2px ${COLORS.bgBase}`
+                  }}
+                />
+              )}
             </button>
           )}
-          <button className="hover-effect" onClick={() => setShowUploadModal(true)} style={{ background: COLORS.primary, border: "none", borderRadius: "20px", padding: isDesktop ? (isWideDesktop ? "8px 16px" : "6px 12px") : "8px 12px", color: COLORS.bgPanel, cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", fontWeight: "bold" }}>
-            <Plus size={16} color={COLORS.bgPanel} />{isDesktop && (isWideDesktop ? " Add Globally" : " Add")}
-          </button>
-          <button className="hover-effect" onClick={() => setShowPlaylistModal(true)} style={{ background: COLORS.primary, border: "none", borderRadius: "20px", padding: isDesktop ? (isWideDesktop ? "8px 16px" : "6px 12px") : "8px 12px", color: COLORS.bgPanel, cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", fontWeight: "bold" }}>
-            <FolderPlus size={16} color={COLORS.bgPanel} />{isDesktop && (isWideDesktop ? " New Playlist" : " Playlist")}
-          </button>
-          <button className="hover-effect" onClick={handleLogout} style={{ background: "transparent", border: `1px solid ${COLORS.primary}`, borderRadius: "20px", padding: isDesktop ? (isWideDesktop ? "8px 16px" : "6px 12px") : "8px 12px", color: COLORS.primary, cursor: "pointer", fontSize: "13px", fontWeight: "bold", display: "flex", alignItems: "center" }}>
-            {isDesktop ? (isWideDesktop ? "Log Out" : <LogOut size={16} />) : <LogOut size={16} />}
-          </button>
         </div>
       </div>
+
+      {/* MOBILE RIGHT-SIDE SLIDE DRAWER */}
+      {renderMobileMenu && (() => {
+        const userEmail = session?.user?.email || "";
+        const rawDisplayName = session?.user?.user_metadata?.full_name || session?.user?.user_metadata?.name || (userEmail ? userEmail.split("@")[0] : "Euphony Listener");
+        const displayName = rawDisplayName.trim() || "Euphony Listener";
+        const avatarInitial = displayName.charAt(0).toUpperCase();
+        const isRecentActive = viewedPlaylistId === "smart_recently_played" && !showStatsModal;
+        const isTopActive = viewedPlaylistId === "smart_most_played" && !showStatsModal;
+        const isStatsActive = !!showStatsModal;
+        return (
+          <div
+            className={mobileMenuClosing ? "fade-exit" : "fade-enter"}
+            onClick={() => setShowMobileMenu(false)}
+            style={{
+              position: "fixed",
+              inset: 0,
+              background: isDarkMode ? "rgba(7, 11, 20, 0.62)" : "rgba(18, 26, 47, 0.32)",
+              backdropFilter: "blur(8px)",
+              WebkitBackdropFilter: "blur(8px)",
+              zIndex: 10010,
+              display: "flex",
+              justifyContent: "flex-end"
+            }}
+          >
+            <div
+              className={`${mobileMenuClosing ? "drawer-right-exit" : "drawer-right-enter"} custom-scrollbar`}
+              onClick={e => e.stopPropagation()}
+              style={{
+                width: "min(82vw, 310px)",
+                height: "100%",
+                background: isDarkMode ? "rgba(18, 26, 47, 0.97)" : "rgba(250, 250, 247, 0.98)",
+                borderLeft: `1px solid ${COLORS.border}`,
+                boxShadow: isDarkMode ? "-14px 0 42px rgba(0, 0, 0, 0.55)" : "-14px 0 42px rgba(26, 43, 76, 0.16)",
+                display: "flex",
+                flexDirection: "column",
+                overflowY: "auto",
+                paddingTop: "calc(18px + max(env(safe-area-inset-top, 0px), var(--native-safe-top, 0px)))",
+                paddingBottom: "calc(22px + max(env(safe-area-inset-bottom, 0px), var(--native-safe-bottom, 0px)))",
+                paddingLeft: "16px",
+                paddingRight: "16px",
+                boxSizing: "border-box",
+                color: COLORS.textMain
+              }}
+            >
+              {/* TOP ACCOUNT HEADER */}
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", paddingBottom: "16px", marginBottom: "12px", borderBottom: `1px solid ${COLORS.border}` }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0, flex: 1 }}>
+                  <div style={{
+                    width: "44px",
+                    height: "44px",
+                    borderRadius: "50%",
+                    background: COLORS.primary,
+                    color: COLORS.bgPanel,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: "18px",
+                    fontWeight: "800",
+                    flexShrink: 0,
+                    letterSpacing: "-0.3px"
+                  }}>
+                    {avatarInitial}
+                  </div>
+                  <div style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column" }}>
+                    <span style={{ fontSize: "16px", fontWeight: "800", color: COLORS.textMain, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", letterSpacing: "-0.2px" }}>
+                      {displayName}
+                    </span>
+                    <span style={{ fontSize: "12px", color: COLORS.textMuted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", marginTop: "2px" }}>
+                      {userEmail || "Signed in"}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setShowMobileMenu(false)}
+                  aria-label="Close menu"
+                  style={{
+                    background: COLORS.hover,
+                    border: "none",
+                    width: "32px",
+                    height: "32px",
+                    borderRadius: "50%",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color: COLORS.textMuted,
+                    cursor: "pointer",
+                    flexShrink: 0
+                  }}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              {/* LIBRARY & INSIGHTS (Recent, Top, Listening Stats) */}
+              <div style={{ display: "flex", flexDirection: "column", gap: "4px", marginBottom: "12px" }}>
+                <button
+                  onClick={() => { setShowMobileMenu(false); handleSwitchPlaylist("smart_recently_played"); }}
+                  className="mobile-menu-row"
+                  style={{
+                    width: "100%",
+                    background: isRecentActive ? COLORS.hover : "transparent",
+                    border: "none",
+                    borderRadius: "12px",
+                    padding: "12px 12px",
+                    color: isRecentActive ? COLORS.primary : COLORS.textMain,
+                    fontSize: "15px",
+                    fontWeight: isRecentActive ? "700" : "600",
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "14px",
+                    textAlign: "left"
+                  }}
+                >
+                  <History size={20} color={COLORS.primary} />
+                  <span>Recents</span>
+                </button>
+
+                <button
+                  onClick={() => { setShowMobileMenu(false); handleSwitchPlaylist("smart_most_played"); }}
+                  className="mobile-menu-row"
+                  style={{
+                    width: "100%",
+                    background: isTopActive ? COLORS.hover : "transparent",
+                    border: "none",
+                    borderRadius: "12px",
+                    padding: "12px 12px",
+                    color: isTopActive ? COLORS.primary : COLORS.textMain,
+                    fontSize: "15px",
+                    fontWeight: isTopActive ? "700" : "600",
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "14px",
+                    textAlign: "left"
+                  }}
+                >
+                  <Flame size={20} color={COLORS.primary} />
+                  <span>Top</span>
+                </button>
+
+                <button
+                  onClick={() => { setShowMobileMenu(false); handleOpenStatsModal(); }}
+                  className="mobile-menu-row"
+                  style={{
+                    width: "100%",
+                    background: isStatsActive ? COLORS.hover : "transparent",
+                    border: "none",
+                    borderRadius: "12px",
+                    padding: "12px 12px",
+                    color: isStatsActive ? COLORS.primary : COLORS.textMain,
+                    fontSize: "15px",
+                    fontWeight: isStatsActive ? "700" : "600",
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "14px",
+                    textAlign: "left"
+                  }}
+                >
+                  <BarChart2 size={20} color={COLORS.primary} />
+                  <span>Listening Stats</span>
+                </button>
+              </div>
+
+              <div style={{ height: "1px", background: COLORS.border, margin: "4px 0 12px 0" }} />
+
+              {/* ACTIONS & THEME (Theme Toggle, Live Jam, Add Song, New Playlist) */}
+              <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                <button
+                  onClick={toggleDarkMode}
+                  className="mobile-menu-row"
+                  style={{
+                    width: "100%",
+                    background: "transparent",
+                    border: "none",
+                    borderRadius: "12px",
+                    padding: "12px 12px",
+                    color: COLORS.textMain,
+                    fontSize: "15px",
+                    fontWeight: "600",
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "12px",
+                    textAlign: "left"
+                  }}
+                >
+                  <span style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+                    {isDarkMode ? <Sun size={20} color={COLORS.primary} /> : <Moon size={20} color={COLORS.primary} />}
+                    <span>{isDarkMode ? "Light Mode" : "Dark Mode"}</span>
+                  </span>
+                  <span style={{
+                    fontSize: "11px",
+                    fontWeight: "700",
+                    padding: "3px 9px",
+                    borderRadius: "999px",
+                    background: COLORS.hover,
+                    border: `1px solid ${COLORS.border}`,
+                    color: COLORS.textMuted
+                  }}>
+                    {isDarkMode ? "Dark" : "Light"}
+                  </span>
+                </button>
+
+                <button
+                  onClick={() => { setShowMobileMenu(false); setShowJamModal(true); }}
+                  className="mobile-menu-row"
+                  style={{
+                    width: "100%",
+                    background: jamRoomId ? "rgba(34, 197, 94, 0.12)" : "transparent",
+                    border: "none",
+                    borderRadius: "12px",
+                    padding: "12px 12px",
+                    color: jamRoomId ? "#22c55e" : COLORS.textMain,
+                    fontSize: "15px",
+                    fontWeight: "600",
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "12px",
+                    textAlign: "left"
+                  }}
+                >
+                  <span style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+                    <Radio size={20} color={jamRoomId ? "#22c55e" : COLORS.primary} />
+                    <span>Live Jam</span>
+                  </span>
+                  {jamRoomId && (
+                    <span style={{
+                      fontSize: "11px",
+                      fontWeight: "700",
+                      padding: "3px 9px",
+                      borderRadius: "999px",
+                      background: "rgba(34, 197, 94, 0.2)",
+                      color: "#22c55e"
+                    }}>
+                      {jamRoomId}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  onClick={() => { setShowMobileMenu(false); setShowUploadModal(true); }}
+                  className="mobile-menu-row"
+                  style={{
+                    width: "100%",
+                    background: "transparent",
+                    border: "none",
+                    borderRadius: "12px",
+                    padding: "12px 12px",
+                    color: COLORS.textMain,
+                    fontSize: "15px",
+                    fontWeight: "600",
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "14px",
+                    textAlign: "left"
+                  }}
+                >
+                  <Plus size={20} color={COLORS.primary} />
+                  <span>Add Song</span>
+                </button>
+
+                <button
+                  onClick={() => { setShowMobileMenu(false); setShowPlaylistModal(true); }}
+                  className="mobile-menu-row"
+                  style={{
+                    width: "100%",
+                    background: "transparent",
+                    border: "none",
+                    borderRadius: "12px",
+                    padding: "12px 12px",
+                    color: COLORS.textMain,
+                    fontSize: "15px",
+                    fontWeight: "600",
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "14px",
+                    textAlign: "left"
+                  }}
+                >
+                  <FolderPlus size={20} color={COLORS.primary} />
+                  <span>New Playlist</span>
+                </button>
+              </div>
+
+              <div style={{ flex: 1, minHeight: "16px" }} />
+              <div style={{ height: "1px", background: COLORS.border, margin: "8px 0 12px 0" }} />
+
+              {/* LOG OUT */}
+              <button
+                onClick={() => { setShowMobileMenu(false); handleLogout(); }}
+                className="mobile-menu-row"
+                style={{
+                  width: "100%",
+                  background: "transparent",
+                  border: "none",
+                  borderRadius: "12px",
+                  padding: "12px 12px",
+                  color: "#ef4444",
+                  fontSize: "15px",
+                  fontWeight: "700",
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "14px",
+                  textAlign: "left"
+                }}
+              >
+                <LogOut size={20} color="#ef4444" />
+                <span>Log Out</span>
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* MAIN BODY */}
       <div style={{ display: "flex", flex: 1, overflow: "hidden", padding: isDesktop ? (isWideDesktop ? "12px" : "8px") : "4px", gap: isDesktop ? (isWideDesktop ? "12px" : "8px") : "0" }}>
@@ -10369,99 +10747,31 @@ export default function App() {
             </div>
           )}
 
-          {/* MOBILE QUICK ACTION PILLS (Recent, Top, Stats, Wrapped) - BETWEEN PLAYLIST SECTION AND TOP ARTIST SECTION */}
-          {!isDesktop && !selectedArtist && (
-            <div style={{ display: "grid", gridTemplateColumns: wrappedEligibility.isWithinOfficialDates ? "repeat(4, 1fr)" : "repeat(3, 1fr)", gap: "8px", marginBottom: "28px", flexShrink: 0 }}>
+          {/* MOBILE WRAPPED QUICK PILL (Recent, Top, Stats moved into mobile menu drawer) */}
+          {!isDesktop && !selectedArtist && wrappedEligibility.isWithinOfficialDates && (
+            <div style={{ display: "flex", gap: "8px", marginBottom: "22px", flexShrink: 0 }}>
               <button
-                onClick={() => handleSwitchPlaylist("smart_recently_played")}
-                className="hover-effect"
+                onClick={handleOpenWrapped}
+                className="hover-effect pulse-animation"
                 style={{
-                  background: viewedPlaylistId === "smart_recently_played" && !showStatsModal ? COLORS.primary : "transparent",
-                  color: viewedPlaylistId === "smart_recently_played" && !showStatsModal ? COLORS.bgPanel : COLORS.primary,
-                  border: `1px solid ${COLORS.primary}`,
+                  background: "linear-gradient(135deg, #ff007f, #7928ca)",
+                  color: "#fff",
+                  border: "none",
                   borderRadius: "20px",
-                  padding: "8px 8px",
+                  padding: "9px 18px",
                   fontSize: "12px",
                   fontWeight: "bold",
                   cursor: "pointer",
                   whiteSpace: "nowrap",
-                  transition: "all 0.2s ease",
-                  display: "flex",
+                  display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  gap: "4px"
+                  gap: "6px",
+                  boxShadow: "0 4px 14px rgba(255, 0, 127, 0.4)"
                 }}
               >
-                <History size={13} /> Recent
+                <Sparkles size={13} /> Wrapped
               </button>
-              <button
-                onClick={() => handleSwitchPlaylist("smart_most_played")}
-                className="hover-effect"
-                style={{
-                  background: viewedPlaylistId === "smart_most_played" && !showStatsModal ? COLORS.primary : "transparent",
-                  color: viewedPlaylistId === "smart_most_played" && !showStatsModal ? COLORS.bgPanel : COLORS.primary,
-                  border: `1px solid ${COLORS.primary}`,
-                  borderRadius: "20px",
-                  padding: "8px 8px",
-                  fontSize: "12px",
-                  fontWeight: "bold",
-                  cursor: "pointer",
-                  whiteSpace: "nowrap",
-                  transition: "all 0.2s ease",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "4px"
-                }}
-              >
-                <Flame size={13} /> Top
-              </button>
-              <button
-                onClick={handleOpenStatsModal}
-                className="hover-effect"
-                style={{
-                  background: showStatsModal ? COLORS.primary : "transparent",
-                  color: showStatsModal ? COLORS.bgPanel : COLORS.primary,
-                  border: `1px solid ${COLORS.primary}`,
-                  borderRadius: "20px",
-                  padding: "8px 8px",
-                  fontSize: "12px",
-                  fontWeight: "bold",
-                  cursor: "pointer",
-                  whiteSpace: "nowrap",
-                  transition: "all 0.2s ease",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "4px"
-                }}
-              >
-                <BarChart2 size={13} /> Stats
-              </button>
-              {wrappedEligibility.isWithinOfficialDates && (
-                <button
-                  onClick={handleOpenWrapped}
-                  className="hover-effect pulse-animation"
-                  style={{
-                    background: "linear-gradient(135deg, #ff007f, #7928ca)",
-                    color: "#fff",
-                    border: "none",
-                    borderRadius: "20px",
-                    padding: "8px 8px",
-                    fontSize: "12px",
-                    fontWeight: "bold",
-                    cursor: "pointer",
-                    whiteSpace: "nowrap",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: "4px",
-                    boxShadow: "0 4px 14px rgba(255, 0, 127, 0.4)"
-                  }}
-                >
-                  <Sparkles size={13} /> Wrapped
-                </button>
-              )}
             </div>
           )}
 
