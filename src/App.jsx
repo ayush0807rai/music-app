@@ -53,7 +53,8 @@ import {
   checkAndPerformMonthlyRollover,
   getWrappedEligibility,
   computeWrappedData,
-  decodeWrappedSharePayload
+  decodeWrappedSharePayload,
+  purgeRemovedSongsFromStats
 } from "./statsManager";
 import SpotifyWrappedModal from "./components/SpotifyWrappedModal";
 import { STATIC_SONG_DURATIONS } from "./songDurations";
@@ -942,7 +943,7 @@ export default function App() {
 
   const isNativeApp = Capacitor.isNativePlatform();
   const appVersionLabel = useMemo(() => {
-    const fallbackVer = "4.0";
+    const fallbackVer = "4.1";
     if (isNativeApp) {
       try {
         const nativeVer = String(window.EuphonyNativeMedia?.getAppVersion?.() || "").replace(/^v/i, "").trim();
@@ -1012,7 +1013,8 @@ export default function App() {
   const [playbackQueue, setPlaybackQueue] = useState(() => {
     try {
       const saved = localStorage.getItem("euphony_playback_queue");
-      return saved ? JSON.parse(saved) : [];
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed.filter(s => s?.id !== "184e4646-3c98-4916-a163-041965ba4a55") : [];
     } catch (e) { return []; }
   });
   const [playbackIndex, setPlaybackIndex] = useState(() => parseInt(localStorage.getItem("euphony_playback_index")) || 0);
@@ -1219,13 +1221,32 @@ export default function App() {
   const AUDIO_CACHE_NAME = 'euphony-audio-cache-v2';
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Purge legacy caches on startup to clean up any aborted downloads or corrupted audio files
+  // Purge legacy caches and deleted song artifacts on startup
   useEffect(() => {
+    const REMOVED_ASSET_IDS = [
+      "ywuq2f1icdcuzglfxx8e",
+      "z5dx5cszvilffftwjjjg",
+      "va6rszbnavmm0jugykvv",
+      "xvovkioueop9vjnlf3xw",
+      "tjbg0gjuy3jwcrgyb4vu",
+      "eysexptanp9e5scswe4f"
+    ];
+    try { localStorage.removeItem("euphony_color_184e4646-3c98-4916-a163-041965ba4a55"); } catch (e) {}
     if (typeof window !== "undefined" && 'caches' in window) {
-      caches.keys().then(keys => {
+      caches.keys().then(async keys => {
         for (const k of keys) {
           if (k === 'euphony-audio-cache' || k === 'euphony-cloudinary-audio-v1') {
             caches.delete(k).catch(() => {});
+          } else if (k === AUDIO_CACHE_NAME || k === 'euphony-cloudinary-audio-v2') {
+            try {
+              const cache = await caches.open(k);
+              const reqs = await cache.keys();
+              for (const req of reqs) {
+                if (REMOVED_ASSET_IDS.some(id => req.url.includes(id))) {
+                  await cache.delete(req);
+                }
+              }
+            } catch (e) {}
           }
         }
       }).catch(() => {});
@@ -1236,7 +1257,8 @@ export default function App() {
   const [playlist, setPlaylist] = useState(() => {
     try {
       const saved = localStorage.getItem("euphony_cached_playlist");
-      return saved ? JSON.parse(saved) : [];
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed.filter(s => s?.id !== "184e4646-3c98-4916-a163-041965ba4a55") : [];
     } catch (e) { return []; }
   });
   const [dbArtists, setDbArtists] = useState(() => {
@@ -1649,13 +1671,15 @@ export default function App() {
   const [userQueue, setUserQueue] = useState(() => {
     try {
       const saved = localStorage.getItem("euphony_user_queue");
-      return saved ? JSON.parse(saved) : [];
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed.filter(s => s?.id !== "184e4646-3c98-4916-a163-041965ba4a55") : [];
     } catch (e) { return []; }
   });
   const [queueCurrentTrack, setQueueCurrentTrack] = useState(() => {
     try {
       const saved = localStorage.getItem("euphony_queue_current_track");
-      return saved && saved !== "null" ? JSON.parse(saved) : null;
+      const parsed = saved && saved !== "null" ? JSON.parse(saved) : null;
+      return parsed?.id === "184e4646-3c98-4916-a163-041965ba4a55" ? null : parsed;
     } catch (e) { return null; }
   });
   const currentTrack = queueCurrentTrack || (playbackQueue.length > 0 ? playbackQueue[playbackIndex] : undefined);
@@ -3774,7 +3798,7 @@ export default function App() {
 
       const [songsRes, artistsRes, playlistRes] = await Promise.all([pSongs, pArtists, pPlaylists]);
       
-      if (songsRes.data) {
+      if (!songsRes.error && songsRes.data) {
         const uniqueSongs = Array.from(new Map(songsRes.data.map(s => [s.id, s])).values());
         setPlaylist(uniqueSongs);
         try {
@@ -3784,27 +3808,32 @@ export default function App() {
         const songMap = new Map(uniqueSongs.map(s => [s.id, s]));
         setPlaybackQueue(prevQueue => {
           if (!prevQueue || prevQueue.length === 0) return uniqueSongs.map(s => ({ ...s, _play_id: Math.random().toString() }));
-          return prevQueue.map(item => {
-            const fresh = songMap.get(item.id);
-            if (!fresh) return item;
-            return {
-              ...item,
-              ...fresh,
-              _play_id: item._play_id,
-              lyrics: fresh.lyrics || item.lyrics,
-              stem_vocals: fresh.stem_vocals || item.stem_vocals,
-              stem_drums: fresh.stem_drums || item.stem_drums,
-              stem_bass: fresh.stem_bass || item.stem_bass,
-              stem_other: fresh.stem_other || item.stem_other,
-              duration: fresh.duration || item.duration || (fresh.id && STATIC_SONG_DURATIONS[fresh.id]) || 0
-            };
-          });
+          const reconciled = prevQueue
+            .filter(item => item && songMap.has(item.id))
+            .map(item => {
+              const fresh = songMap.get(item.id);
+              return {
+                ...item,
+                ...fresh,
+                _play_id: item._play_id,
+                lyrics: fresh.lyrics || item.lyrics,
+                stem_vocals: fresh.stem_vocals || item.stem_vocals,
+                stem_drums: fresh.stem_drums || item.stem_drums,
+                stem_bass: fresh.stem_bass || item.stem_bass,
+                stem_other: fresh.stem_other || item.stem_other,
+                duration: fresh.duration || item.duration || (fresh.id && STATIC_SONG_DURATIONS[fresh.id]) || 0
+              };
+            });
+          return reconciled.length > 0 ? reconciled : uniqueSongs.map(s => ({ ...s, _play_id: Math.random().toString() }));
         });
+
+        setUserQueue(prev => (prev || []).filter(item => item && songMap.has(item.id)));
+        setPlaybackHistory(prev => (prev || []).filter(item => item && songMap.has(item.id)));
 
         setQueueCurrentTrack(prev => {
           if (!prev) return prev;
           const fresh = songMap.get(prev.id);
-          if (!fresh) return prev;
+          if (!fresh) return null;
           return {
             ...prev,
             ...fresh,
@@ -3816,6 +3845,8 @@ export default function App() {
             duration: fresh.duration || prev.duration || (fresh.id && STATIC_SONG_DURATIONS[fresh.id]) || 0
           };
         });
+
+        purgeRemovedSongsFromStats(new Set(songMap.keys()), session?.user?.id);
       }
       
       if (!artistsRes.error && artistsRes.data && artistsRes.data.length > 0) {

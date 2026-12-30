@@ -1237,3 +1237,126 @@ export function decodeWrappedSharePayload(str) {
   }
 }
 
+export function purgeRemovedSongsFromStats(validSongIds, userId = activeUserId) {
+  const targetId = userId || activeUserId;
+  if (!targetId || !(validSongIds instanceof Set) || validSongIds.size < 50) return false;
+  try {
+    let changed = false;
+
+    const recent = getRecentlyPlayedIds(targetId);
+    const nextRecent = recent.filter(id => validSongIds.has(id));
+    if (nextRecent.length !== recent.length) changed = true;
+
+    const counts = { ...getPlayCounts(targetId) };
+    for (const id of Object.keys(counts)) {
+      if (!validSongIds.has(id)) {
+        delete counts[id];
+        changed = true;
+      }
+    }
+
+    const secs = { ...getListenSeconds(targetId) };
+    for (const id of Object.keys(secs)) {
+      if (!validSongIds.has(id)) {
+        delete secs[id];
+        changed = true;
+      }
+    }
+
+    const moods = { ...getCustomMoods(targetId) };
+    for (const id of Object.keys(moods)) {
+      if (!validSongIds.has(id)) {
+        delete moods[id];
+        changed = true;
+      }
+    }
+
+    const archives = { ...getMonthlyArchives(targetId) };
+    for (const mKey of Object.keys(archives)) {
+      const m = archives[mKey];
+      if (!m || typeof m !== "object") continue;
+      let mChanged = false;
+      const mCounts = m.playCounts ? { ...m.playCounts } : null;
+      const mSecs = m.listenSeconds ? { ...m.listenSeconds } : null;
+      if (mCounts) {
+        for (const id of Object.keys(mCounts)) {
+          if (!validSongIds.has(id)) {
+            delete mCounts[id];
+            mChanged = true;
+          }
+        }
+      }
+      if (mSecs) {
+        for (const id of Object.keys(mSecs)) {
+          if (!validSongIds.has(id)) {
+            delete mSecs[id];
+            mChanged = true;
+          }
+        }
+      }
+      if (mChanged) {
+        changed = true;
+        archives[mKey] = {
+          ...m,
+          ...(mCounts ? { playCounts: mCounts } : {}),
+          ...(mSecs ? { listenSeconds: mSecs } : {})
+        };
+      }
+    }
+
+    const yearly = { ...getYearlyTotals(targetId) };
+    for (const yKey of Object.keys(yearly)) {
+      const y = yearly[yKey];
+      if (!y || typeof y !== "object") continue;
+      let yChanged = false;
+      const yCounts = y.playCounts ? { ...y.playCounts } : null;
+      const ySecs = y.listenSeconds ? { ...y.listenSeconds } : null;
+      if (yCounts) {
+        for (const id of Object.keys(yCounts)) {
+          if (!validSongIds.has(id)) {
+            delete yCounts[id];
+            yChanged = true;
+          }
+        }
+      }
+      if (ySecs) {
+        for (const id of Object.keys(ySecs)) {
+          if (!validSongIds.has(id)) {
+            delete ySecs[id];
+            yChanged = true;
+          }
+        }
+      }
+      if (yChanged) {
+        changed = true;
+        yearly[yKey] = {
+          ...y,
+          ...(yCounts ? {
+            playCounts: yCounts,
+            totalPlays: Object.values(yCounts).reduce((a, b) => a + (Number(b) || 0), 0)
+          } : {}),
+          ...(ySecs ? {
+            listenSeconds: ySecs,
+            totalSeconds: Math.round(Object.values(ySecs).reduce((a, b) => a + (Number(b) || 0), 0))
+          } : {})
+        };
+      }
+    }
+
+    if (changed) {
+      saveLocalStats({
+        recentlyPlayedIds: nextRecent,
+        playCounts: counts,
+        listenSeconds: secs,
+        customMoods: moods,
+        monthlyArchives: archives,
+        yearlyTotals: yearly
+      }, targetId);
+      scheduleCloudSync(targetId);
+    }
+    return changed;
+  } catch (e) {
+    return false;
+  }
+}
+
